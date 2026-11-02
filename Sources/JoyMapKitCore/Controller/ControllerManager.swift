@@ -12,6 +12,27 @@ public protocol ControllerManaging: AnyObject {
     func stopMonitoring()
 }
 
+/// GameController allows only one `valueChangedHandler` per gamepad, so a second
+/// ControllerManager (service, input monitor, test window) used to silently steal input
+/// from the first. Every manager registers here and one installed handler fans out to all.
+private enum GamepadInputFanout {
+    typealias Handler = (GCExtendedGamepad, GCControllerElement) -> Void
+
+    private static var handlers: [ObjectIdentifier: [UUID: Handler]] = [:]
+
+    static func add(_ handler: @escaping Handler, token: UUID, for gamepad: GCExtendedGamepad) {
+        handlers[ObjectIdentifier(gamepad), default: [:]][token] = handler
+        gamepad.valueChangedHandler = { gamepad, element in
+            guard let current = handlers[ObjectIdentifier(gamepad)] else { return }
+            for handler in current.values { handler(gamepad, element) }
+        }
+    }
+
+    static func remove(token: UUID) {
+        for key in handlers.keys { handlers[key]?[token] = nil }
+    }
+}
+
 /// Manages game controller lifecycle and input events using Apple's GameController framework.
 public final class ControllerManager: ControllerManaging {
     public private(set) var connectedControllers: [ControllerHandle] = []
@@ -24,9 +45,14 @@ public final class ControllerManager: ControllerManaging {
     private var connectObserver: Any?
     private var disconnectObserver: Any?
     private let enableBackgroundMonitoring: Bool
+    private let fanoutToken = UUID()
 
     public init(enableBackgroundMonitoring: Bool = true) {
         self.enableBackgroundMonitoring = enableBackgroundMonitoring
+    }
+
+    deinit {
+        GamepadInputFanout.remove(token: fanoutToken)
     }
 
     public func startMonitoring() {
@@ -71,6 +97,7 @@ public final class ControllerManager: ControllerManaging {
             disconnectObserver = nil
         }
         connectedControllers.removeAll()
+        GamepadInputFanout.remove(token: fanoutToken)
         logger.info("Controller monitoring stopped")
     }
 
@@ -120,7 +147,7 @@ public final class ControllerManager: ControllerManaging {
         }
 
         // Master handler: fires on ANY input change
-        gamepad.valueChangedHandler = { [weak self, weak handle] (gamepad, element) in
+        GamepadInputFanout.add({ [weak self, weak handle] (gamepad, element) in
             guard let self, let handle else { return }
 
             guard let name = elementNameTable[ObjectIdentifier(element)] else { return }
@@ -137,7 +164,7 @@ public final class ControllerManager: ControllerManaging {
                 value = 0
             }
             self.onInputChanged?(handle, name, value)
-        }
+        }, token: fanoutToken, for: gamepad)
     }
 
     private func reportDpadInput(handle: ControllerHandle, name: String, dpad: GCDeviceDirectionPad) {
