@@ -8,24 +8,20 @@ struct DivanModeApp: App {
     var body: some Scene {
         MenuBarExtra {
             MenuBarView(viewModel: viewModel)
-                .frame(width: 320)
+                .frame(width: 300)
         } label: {
-            HStack(spacing: 4) {
-                Image(systemName: viewModel.isEnabled
-                    ? (viewModel.controllers.isEmpty ? "gamecontroller" : "gamecontroller.fill")
-                    : "gamecontroller")
-                if !viewModel.controllers.isEmpty {
-                    Text("\(viewModel.controllers.count)")
-                        .font(.caption2)
-                }
-            }
+            Image(systemName: viewModel.isEnabled && !viewModel.controllers.isEmpty
+                ? "gamecontroller.fill"
+                : "gamecontroller")
         }
         .menuBarExtraStyle(.window)
 
-        Window("Настройки DivanMode", id: "settings") {
+        Window("DivanMode", id: "settings") {
             SettingsView(viewModel: viewModel)
-                .frame(minWidth: 760, minHeight: 560)
+                .frame(minWidth: 820, minHeight: 600)
         }
+        .windowStyle(.hiddenTitleBar)
+        .windowResizability(.contentMinSize)
 
         Window("Input Monitor", id: "input-monitor") {
             InputMonitorView(viewModel: viewModel)

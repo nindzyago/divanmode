@@ -2,302 +2,186 @@ import SwiftUI
 import AppKit
 import DivanModeCore
 
+/// Menu bar popover: status at a glance, the on/off switch and a few actions.
 struct MenuBarView: View {
     @ObservedObject var viewModel: AppViewModel
     @Environment(\.openWindow) private var openWindow
-    @State private var isHoveringQuit = false
-    @State private var pulseConnection = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            // Header with gradient accent
-            EmptyView().onAppear { viewModel.recheckAccessibility() }
-            HStack {
-                HStack(spacing: 8) {
-                    Image(systemName: "gamecontroller.fill")
-                        .font(.title3)
-                        .foregroundStyle(
-                            LinearGradient(
-                                colors: [.blue, .purple],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                    Text("DivanMode")
-                        .font(.headline)
+        VStack(alignment: .leading, spacing: 12) {
+            header
+
+            if !viewModel.accessibilityGranted {
+                accessRow
+            }
+
+            controllerCard
+
+            if viewModel.profiles.count > 1 {
+                profilePicker
+            }
+
+            VStack(spacing: 2) {
+                actionRow("Настройки…", symbol: "slider.horizontal.3") {
+                    open("settings")
                 }
+                actionRow("Редактор профилей", symbol: "square.and.pencil") {
+                    open("profile-editor")
+                }
+            }
 
+            Divider()
+
+            HStack {
+                Text("DivanMode \(DivanModeVersion.current)")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
                 Spacer()
+                Button("Выйти") { NSApplication.shared.terminate(nil) }
+                    .buttonStyle(.plain)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .keyboardShortcut("q")
+            }
+        }
+        .padding(14)
+        .onAppear { viewModel.recheckAccessibility() }
+    }
 
-                Toggle("", isOn: Binding(
-                    get: { viewModel.isEnabled },
-                    set: { _ in
-                        withAnimation(.spring(response: 0.3)) {
-                            viewModel.toggle()
-                        }
-                    }
-                ))
+    // MARK: - Parts
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            IconTile(symbol: "sofa.fill", color: Theme.brand, size: 30)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("DivanMode").font(.headline)
+                Text(statusText)
+                    .font(.caption)
+                    .foregroundStyle(statusColor)
+            }
+            Spacer()
+            Toggle("", isOn: Binding(get: { viewModel.isEnabled }, set: { _ in viewModel.toggle() }))
                 .toggleStyle(.switch)
                 .labelsHidden()
                 .controlSize(.small)
-                .tint(.blue)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-
-            Divider().opacity(0.5)
-
-            // Controllers section
-            VStack(alignment: .leading, spacing: 8) {
-                sectionHeader("Controllers", icon: "gamecontroller")
-
-                if viewModel.controllers.isEmpty {
-                    HStack(spacing: 8) {
-                        Image(systemName: "antenna.radiowaves.left.and.right")
-                            .foregroundStyle(.secondary)
-                            .opacity(pulseConnection ? 0.4 : 1.0)
-                            .animation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true), value: pulseConnection)
-                        Text("No controllers connected")
-                            .foregroundStyle(.secondary)
-                            .font(.caption)
-                    }
-                    .padding(.vertical, 4)
-                    .onAppear { pulseConnection = true }
-                } else {
-                    ForEach(viewModel.controllers) { controller in
-                        controllerRow(controller)
-                            .transition(.asymmetric(
-                                insertion: .move(edge: .top).combined(with: .opacity),
-                                removal: .opacity
-                            ))
-                    }
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .animation(.spring(response: 0.4), value: viewModel.controllers.count)
-
-            Divider().opacity(0.5)
-
-            // Profile section
-            VStack(alignment: .leading, spacing: 8) {
-                sectionHeader("Profile", icon: "slider.horizontal.3")
-
-                if viewModel.profiles.isEmpty {
-                    Text("No profiles configured")
-                        .foregroundStyle(.secondary)
-                        .font(.caption)
-                } else {
-                    ForEach(viewModel.profiles) { profile in
-                        profileRow(profile)
-                    }
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-
-            Divider().opacity(0.5)
-
-            // Accessibility warning (dismissible, re-shown if status changes)
-            if !viewModel.accessibilityGranted && !viewModel.accessibilityBannerDismissed {
-                accessibilityBanner
-                Divider().opacity(0.5)
-            }
-
-            // Actions grid
-            VStack(spacing: 2) {
-                menuAction(icon: "slider.horizontal.3", label: "Настройки…", color: .accentColor) {
-                    openWindow(id: "settings")
-                }
-
-                menuAction(icon: "waveform.path.ecg", label: "Input Monitor", color: .blue) {
-                    viewModel.showInputMonitor = true
-                    openWindow(id: "input-monitor")
-                }
-
-                menuAction(icon: "gamecontroller.fill", label: "Controller Test", color: .green) {
-                    openWindow(id: "controller-test")
-                }
-
-                menuAction(icon: "pencil.and.list.clipboard", label: "Edit Profile", color: .orange) {
-                    openWindow(id: "profile-editor")
-                }
-
-                menuAction(icon: "music.note.list", label: "Rhythm Game", color: .purple) {
-                    openWindow(id: "rhythm-game")
-                }
-
-                menuAction(icon: "folder", label: "Open Config Folder", color: .secondary) {
-                    let configDir = ConfigManager.defaultConfigDirectory
-                    NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: configDir.path)
-                }
-            }
-            .padding(.vertical, 4)
-
-            // Footer (grouped to stay within ViewBuilder's 10-child limit on Swift 5.8)
-            Group {
-            Divider().opacity(0.5)
-
-            HStack {
-                Button("About") {
-                    openWindow(id: "about")
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
-                .font(.caption)
-
-                Spacer()
-
-                Button {
-                    NSApplication.shared.terminate(nil)
-                } label: {
-                    Text("Quit")
-                        .foregroundStyle(isHoveringQuit ? .red : .secondary)
-                        .font(.caption)
-                }
-                .buttonStyle(.plain)
-                .onHover { isHoveringQuit = $0 }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            }
         }
     }
 
-    // MARK: - Components
-
-    private func sectionHeader(_ title: String, icon: String) -> some View {
-        Label(title, systemImage: icon)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.secondary)
-    }
-
-    private func controllerRow(_ controller: AppViewModel.ControllerInfo) -> some View {
+    private var controllerCard: some View {
         HStack(spacing: 10) {
-            Image(systemName: controllerIcon(for: controller.type))
-                .foregroundStyle(.blue)
-                .font(.body)
-                .frame(width: 24)
-
+            Image(systemName: viewModel.controllers.isEmpty ? "gamecontroller" : "gamecontroller.fill")
+                .font(.title3)
+                .foregroundStyle(viewModel.controllers.isEmpty ? Color.secondary : Theme.brand)
+                .frame(width: 28)
             VStack(alignment: .leading, spacing: 1) {
-                Text(controller.name)
-                    .font(.callout)
-                Text("\(controller.type) \u{2022} \(controller.elementCount) inputs")
-                    .font(.caption2)
+                Text(viewModel.controllers.first.map { ControllerNames.controllerName($0.name) } ?? "Геймпад не подключён")
+                    .font(.callout.weight(.medium))
+                    .lineLimit(1)
+                Text(viewModel.controllers.isEmpty ? "Зажмите PS на геймпаде" : "Профиль «\(viewModel.activeProfileName ?? "—")»")
+                    .font(.caption)
                     .foregroundStyle(.secondary)
             }
-
             Spacer()
-
-            Circle()
-                .fill(.green)
-                .frame(width: 6, height: 6)
-                .shadow(color: .green.opacity(0.5), radius: 3)
         }
+        .padding(10)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color.primary.opacity(0.05))
+        )
     }
 
-    private func profileRow(_ profile: AppViewModel.ProfileInfo) -> some View {
-        let isActive = viewModel.activeProfileName == profile.name
-
-        return Button(action: {
-            withAnimation(.spring(response: 0.3)) {
-                viewModel.selectProfile(profile.name)
-            }
-        }) {
+    private var accessRow: some View {
+        Button {
+            viewModel.openAccessibilitySettings()
+        } label: {
             HStack(spacing: 10) {
-                Image(systemName: isActive ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(isActive ? .blue : .secondary)
-                    .font(.body)
-                    .frame(width: 24)
-
+                Image(systemName: "hand.raised.fill").foregroundStyle(.red)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(profile.name)
-                        .font(.callout)
-                        .fontWeight(isActive ? .medium : .regular)
-                    Text("\(profile.bindingCount) bindings")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                    Text("Нужен Универсальный доступ").font(.callout.weight(.medium))
+                    Text("Нажмите, чтобы открыть настройки").font(.caption).foregroundStyle(.secondary)
                 }
-
                 Spacer()
-
-                if isActive {
-                    Text("Active")
-                        .font(.caption2)
-                        .foregroundStyle(.blue)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(.blue.opacity(0.1), in: Capsule())
-                }
+                Image(systemName: "arrow.up.forward").foregroundStyle(.secondary)
             }
+            .padding(10)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Color.red.opacity(0.08))
+            )
         }
         .buttonStyle(.plain)
     }
 
-    private var accessibilityBanner: some View {
-        HStack(spacing: 10) {
-            Button(action: { viewModel.requestAccessibility() }) {
-                HStack(spacing: 10) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
-                        .font(.title3)
-
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Accessibility Required")
-                            .font(.callout.weight(.medium))
-                        Text("Click to grant permission")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-
-                    Spacer()
-
-                    Image(systemName: "arrow.right.circle.fill")
-                        .foregroundStyle(.blue)
+    private var profilePicker: some View {
+        HStack {
+            Text("Профиль").font(.callout)
+            Spacer()
+            Picker("", selection: Binding(
+                get: { viewModel.activeProfileName ?? "" },
+                set: { viewModel.selectProfile($0) }
+            )) {
+                ForEach(viewModel.profiles) { profile in
+                    Text(profile.name).tag(profile.name)
                 }
             }
-            .buttonStyle(.plain)
-
-            Button(action: { viewModel.accessibilityBannerDismissed = true }) {
-                Image(systemName: "xmark.circle.fill")
-                    .foregroundStyle(.secondary)
-            }
-            .buttonStyle(.plain)
+            .labelsHidden()
+            .fixedSize()
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(.orange.opacity(0.05))
     }
 
-    private func menuAction(icon: String, label: String, color: Color, action: @escaping () -> Void) -> some View {
-        // A menu bar app is never frontmost on its own, so bring its windows forward explicitly.
-        Button(action: {
-            NSApp.activate(ignoringOtherApps: true)
-            action()
-        }) {
+    private func actionRow(_ title: String, symbol: String, shortcut: String? = nil, action: @escaping () -> Void) -> some View {
+        MenuActionRow(title: title, symbol: symbol, shortcut: shortcut, action: action)
+    }
+
+    /// A menu bar app is never frontmost on its own, so bring its windows forward explicitly.
+    private func open(_ id: String) {
+        NSApp.activate(ignoringOtherApps: true)
+        openWindow(id: id)
+    }
+
+    private var statusText: String {
+        if !viewModel.isEnabled { return "Выключен" }
+        if !viewModel.accessibilityGranted { return "Нет доступа" }
+        if let reason = viewModel.pauseReason { return "Пауза · \(reason)" }
+        return viewModel.controllers.isEmpty ? "Ждёт геймпад" : "Работает"
+    }
+
+    private var statusColor: Color {
+        if !viewModel.isEnabled || !viewModel.accessibilityGranted { return .red }
+        if viewModel.pauseReason != nil { return .orange }
+        return viewModel.controllers.isEmpty ? .secondary : .green
+    }
+}
+
+/// Full-width row with hover highlight, like a native menu item.
+private struct MenuActionRow: View {
+    let title: String
+    let symbol: String
+    let shortcut: String?
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
             HStack(spacing: 10) {
-                Image(systemName: icon)
-                    .foregroundStyle(color)
-                    .frame(width: 20)
-                Text(label)
-                    .font(.callout)
+                Image(systemName: symbol)
+                    .frame(width: 18)
+                    .foregroundStyle(.secondary)
+                Text(title)
                 Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.caption2)
-                    .foregroundStyle(.quaternary)
+                if let shortcut {
+                    Text(shortcut).font(.caption).foregroundStyle(.tertiary)
+                }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 7)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
             .contentShape(Rectangle())
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(hovering ? Color.primary.opacity(0.07) : .clear)
+            )
         }
         .buttonStyle(.plain)
-    }
-
-    private func controllerIcon(for type: String) -> String {
-        switch type {
-        case "xbox": return "xbox.logo"
-        case "dualSense", "dualShock": return "playstation.logo"
-        default: return "gamecontroller.fill"
-        }
+        .onHover { hovering = $0 }
     }
 }

@@ -51,7 +51,7 @@ public final class JoyMapService {
         self.autoSwitchEnabled = autoSwitch
 
         // Check accessibility
-        let hasAccess = PermissionChecker.checkAccessibility(prompt: true)
+        let hasAccess = PermissionChecker.checkAccessibility(prompt: false)
         status.accessibilityGranted = hasAccess
         if !hasAccess {
             logger.warning("Accessibility permission not granted. Key simulation will not work until granted.")

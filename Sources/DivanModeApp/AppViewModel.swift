@@ -4,6 +4,8 @@ import GameController
 import DivanModeCore
 import Combine
 import os.log
+import ServiceManagement
+import AppKit
 
 private let logger = Logger(subsystem: "com.divanmode.app", category: "AppViewModel")
 
@@ -27,6 +29,7 @@ final class AppViewModel: ObservableObject {
     /// Profile and pause settings edited in the Settings window; saved with a short debounce.
     @Published var editableProfile: Profile?
     @Published var pauseConfig = PauseConfig()
+    @Published var launchAtLogin = false
 
     private var service: JoyMapService?
     private var controllerManager: ControllerManager?
@@ -60,6 +63,11 @@ final class AppViewModel: ObservableObject {
 
     init() {
         accessibilityGranted = PermissionChecker.isAccessibilityGranted()
+        if !accessibilityGranted {
+            // One system prompt per launch; it links straight to the Accessibility pane.
+            _ = PermissionChecker.checkAccessibility(prompt: true)
+        }
+        ensureLaunchAtLogin()
         installDefaultProfilesIfNeeded()
         loadProfiles()
         startControllerMonitoring()
@@ -67,6 +75,16 @@ final class AppViewModel: ObservableObject {
         if isEnabled {
             startService()
         }
+    }
+
+    /// Sample state for previews and offline rendering; starts no services and asks for nothing.
+    init(preview profile: Profile?) {
+        isEnabled = true
+        accessibilityGranted = true
+        launchAtLogin = true
+        activeProfileName = profile?.name
+        editableProfile = profile
+        controllers = [ControllerInfo(id: UUID(), name: "DUALSHOCK 4 Wireless Controller", type: "dualShock", elementCount: 49)]
     }
 
     func toggle() {
@@ -117,6 +135,11 @@ final class AppViewModel: ObservableObject {
                     self.accessibilityGranted = granted
                     // Re-show banner if permission was revoked
                     if !granted { self.accessibilityBannerDismissed = false }
+                    // Start mapping right away once the user grants access
+                    if granted, self.isEnabled {
+                        self.stopService()
+                        self.startService()
+                    }
                 }
                 // Assign only on change: every @Published write re-renders all observers
                 let status = self.service?.status
@@ -150,6 +173,43 @@ final class AppViewModel: ObservableObject {
 
     func reloadProfiles() {
         loadProfiles()
+    }
+
+    // MARK: - System integration
+
+    private static let userDisabledLoginKey = "userDisabledLaunchAtLogin"
+
+    /// Add DivanMode to Login Items on launch unless the user turned that off in Settings.
+    /// Only the copy in /Applications registers, so test builds elsewhere don't.
+    private func ensureLaunchAtLogin() {
+        let service = SMAppService.mainApp
+        let userDisabled = UserDefaults.standard.bool(forKey: Self.userDisabledLoginKey)
+        if !userDisabled, service.status != .enabled, Bundle.main.bundlePath.hasPrefix("/Applications/") {
+            do { try service.register() }
+            catch { logger.error("Login item registration failed: \(error.localizedDescription)") }
+        }
+        launchAtLogin = service.status == .enabled
+    }
+
+    func setLaunchAtLogin(_ enabled: Bool) {
+        let service = SMAppService.mainApp
+        do {
+            if enabled { try service.register() } else { try service.unregister() }
+        } catch {
+            logger.error("Login item change failed: \(error.localizedDescription)")
+        }
+        UserDefaults.standard.set(!enabled, forKey: Self.userDisabledLoginKey)
+        launchAtLogin = service.status == .enabled
+    }
+
+    func openAccessibilitySettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    func openConfigFolder() {
+        NSWorkspace.shared.open(ConfigManager.defaultConfigDirectory.appendingPathComponent("profiles"))
     }
 
     // MARK: - Settings
