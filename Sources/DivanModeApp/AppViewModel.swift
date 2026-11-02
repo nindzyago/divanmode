@@ -19,10 +19,11 @@ final class AppViewModel: ObservableObject {
     @Published var accessibilityBannerDismissed: Bool = false
     @Published var inputEvents: [InputEvent] = []
     @Published var showInputMonitor: Bool = false
-    @Published var liveInputStates: [String: Float] = [:]
     @Published var loadError: String?
     @Published var pauseReason: String?
-    @Published var lastPressedElement: String?
+    /// Live controller state lives in its own object: publishing it here re-rendered every
+    /// view observing the view model on each frame and starved the main thread the mouse uses.
+    let live = LiveInput()
     /// Profile and pause settings edited in the Settings window; saved with a short debounce.
     @Published var editableProfile: Profile?
     @Published var pauseConfig = PauseConfig()
@@ -32,6 +33,8 @@ final class AppViewModel: ObservableObject {
     private var permissionTimer: Timer?
     private var displayTimer: Timer?
     private var inputBuffer: [String: Float] = [:]
+    private var inputDirty = false
+    private var pendingLastPressed: String?
     private var applyWorkItem: DispatchWorkItem?
 
     struct ControllerInfo: Identifiable {
@@ -115,9 +118,14 @@ final class AppViewModel: ObservableObject {
                     // Re-show banner if permission was revoked
                     if !granted { self.accessibilityBannerDismissed = false }
                 }
-                self.activeProfileName = self.service?.status.activeProfileName
-                self.focusedApp = self.service?.status.focusedApp?.displayName ?? "None"
-                self.pauseReason = self.service?.status.pauseReason
+                // Assign only on change: every @Published write re-renders all observers
+                let status = self.service?.status
+                let profile = status?.activeProfileName
+                let app = status?.focusedApp?.displayName ?? "None"
+                let pause = status?.pauseReason
+                if profile != self.activeProfileName { self.activeProfileName = profile }
+                if app != self.focusedApp { self.focusedApp = app }
+                if pause != self.pauseReason { self.pauseReason = pause }
             }
         }
     }
@@ -295,10 +303,13 @@ final class AppViewModel: ObservableObject {
         manager.onInputChanged = { [weak self] _, elementName, value in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                // Buffer input for 60Hz flush
-                self.inputBuffer[elementName] = value
+                // Buffer input; the display timer publishes it only when something changed
+                if self.inputBuffer[elementName] != value {
+                    self.inputBuffer[elementName] = value
+                    self.inputDirty = true
+                }
                 if value > 0.5, !elementName.hasSuffix("Axis") {
-                    self.lastPressedElement = elementName
+                    self.pendingLastPressed = elementName
                 }
 
                 // Feed input monitor
@@ -311,12 +322,17 @@ final class AppViewModel: ObservableObject {
             }
         }
 
-        // 60Hz timer to flush buffered input to @Published property
-        displayTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
+        // 30Hz is plenty for the drawing and keeps the main thread free for the mouse tick
+        displayTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                guard !self.inputBuffer.isEmpty else { return }
-                self.liveInputStates = self.inputBuffer
+                if self.inputDirty {
+                    self.inputDirty = false
+                    self.live.states = self.inputBuffer
+                }
+                if let pressed = self.pendingLastPressed, pressed != self.live.lastPressed {
+                    self.live.lastPressed = pressed
+                }
             }
         }
 
@@ -327,4 +343,12 @@ final class AppViewModel: ObservableObject {
         displayTimer?.invalidate()
         permissionTimer?.invalidate()
     }
+}
+
+/// Live controller input for the settings window, published at most 30 times a second
+/// and only when a value changed.
+@MainActor
+final class LiveInput: ObservableObject {
+    @Published var states: [String: Float] = [:]
+    @Published var lastPressed: String?
 }

@@ -69,19 +69,31 @@ private struct ControllerTab: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            DualShockView(inputStates: viewModel.liveInputStates)
-                .padding(.horizontal, 20)
-                .padding(.top, 8)
-            HStack(spacing: 24) {
-                readout("Последняя кнопка", viewModel.lastPressedElement ?? "—")
-                readout("Левый стик", stickText("Left Thumbstick"))
-                readout("Правый стик", stickText("Right Thumbstick"))
-            }
+            LiveControllerPanel(live: viewModel.live)
             Text("Нажимайте кнопки и двигайте стики — они подсвечиваются на картинке.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
         .padding()
+    }
+
+}
+
+/// Only this panel redraws when the controller moves, not the whole window.
+private struct LiveControllerPanel: View {
+    @ObservedObject var live: LiveInput
+
+    var body: some View {
+        VStack(spacing: 14) {
+            DualShockView(inputStates: live.states)
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
+            HStack(spacing: 24) {
+                readout("Последняя кнопка", live.lastPressed ?? "—")
+                readout("Левый стик", stickText("Left Thumbstick"))
+                readout("Правый стик", stickText("Right Thumbstick"))
+            }
+        }
     }
 
     private func readout(_ title: String, _ value: String) -> some View {
@@ -92,8 +104,8 @@ private struct ControllerTab: View {
     }
 
     private func stickText(_ prefix: String) -> String {
-        let x = viewModel.liveInputStates["\(prefix) X Axis"] ?? 0
-        let y = viewModel.liveInputStates["\(prefix) Y Axis"] ?? 0
+        let x = live.states["\(prefix) X Axis"] ?? 0
+        let y = live.states["\(prefix) Y Axis"] ?? 0
         return String(format: "%+.2f  %+.2f", x, y)
     }
 }
@@ -158,11 +170,7 @@ private struct StickCard: View {
                     Text("S-кривая").tag(ResponseCurveConfig.ResponseCurveType.sCurve)
                 }
 
-                StickPreview(
-                    x: viewModel.liveInputStates["\(stick) X Axis"] ?? 0,
-                    y: viewModel.liveInputStates["\(stick) Y Axis"] ?? 0,
-                    deadzone: config.wrappedValue.deadzone
-                )
+                StickPreview(live: viewModel.live, stick: stick, deadzone: config.wrappedValue.deadzone)
                 .frame(height: 120)
                 .frame(maxWidth: .infinity)
             }
@@ -195,9 +203,12 @@ private struct StickCard: View {
 
 /// Shows where the stick is and how big the dead zone is.
 private struct StickPreview: View {
-    let x: Float
-    let y: Float
+    @ObservedObject var live: LiveInput
+    let stick: String
     let deadzone: Double
+
+    private var x: Float { live.states["\(stick) X Axis"] ?? 0 }
+    private var y: Float { live.states["\(stick) Y Axis"] ?? 0 }
 
     var body: some View {
         GeometryReader { geo in
