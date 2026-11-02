@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import JoyMapKitCore
 
 struct MenuBarView: View {
@@ -105,6 +106,10 @@ struct MenuBarView: View {
 
             // Actions grid
             VStack(spacing: 2) {
+                menuAction(icon: "slider.horizontal.3", label: "Настройки…", color: .accentColor) {
+                    openWindow(id: "settings")
+                }
+
                 menuAction(icon: "waveform.path.ecg", label: "Input Monitor", color: .blue) {
                     viewModel.showInputMonitor = true
                     openWindow(id: "input-monitor")
@@ -129,9 +134,10 @@ struct MenuBarView: View {
             }
             .padding(.vertical, 4)
 
+            // Footer (grouped to stay within ViewBuilder's 10-child limit on Swift 5.8)
+            Group {
             Divider().opacity(0.5)
 
-            // Footer
             HStack {
                 Button("About") {
                     openWindow(id: "about")
@@ -154,6 +160,7 @@ struct MenuBarView: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
+            }
         }
     }
 
@@ -263,7 +270,11 @@ struct MenuBarView: View {
     }
 
     private func menuAction(icon: String, label: String, color: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        // A menu bar app is never frontmost on its own, so bring its windows forward explicitly.
+        Button(action: {
+            NSApp.activate(ignoringOtherApps: true)
+            action()
+        }) {
             HStack(spacing: 10) {
                 Image(systemName: icon)
                     .foregroundStyle(color)

@@ -22,6 +22,11 @@ struct JoyMapKitApp: App {
         }
         .menuBarExtraStyle(.window)
 
+        Window("Настройки JoyMapKit", id: "settings") {
+            SettingsView(viewModel: viewModel)
+                .frame(minWidth: 760, minHeight: 560)
+        }
+
         Window("Input Monitor", id: "input-monitor") {
             InputMonitorView(viewModel: viewModel)
                 .frame(minWidth: 500, minHeight: 400)

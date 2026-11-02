@@ -21,12 +21,18 @@ final class AppViewModel: ObservableObject {
     @Published var showInputMonitor: Bool = false
     @Published var liveInputStates: [String: Float] = [:]
     @Published var loadError: String?
+    @Published var pauseReason: String?
+    @Published var lastPressedElement: String?
+    /// Profile and pause settings edited in the Settings window; saved with a short debounce.
+    @Published var editableProfile: Profile?
+    @Published var pauseConfig = PauseConfig()
 
     private var service: JoyMapService?
     private var controllerManager: ControllerManager?
     private var permissionTimer: Timer?
     private var displayTimer: Timer?
     private var inputBuffer: [String: Float] = [:]
+    private var applyWorkItem: DispatchWorkItem?
 
     struct ControllerInfo: Identifiable {
         let id: UUID
@@ -111,6 +117,7 @@ final class AppViewModel: ObservableObject {
                 }
                 self.activeProfileName = self.service?.status.activeProfileName
                 self.focusedApp = self.service?.status.focusedApp?.displayName ?? "None"
+                self.pauseReason = self.service?.status.pauseReason
             }
         }
     }
@@ -135,6 +142,68 @@ final class AppViewModel: ObservableObject {
 
     func reloadProfiles() {
         loadProfiles()
+    }
+
+    // MARK: - Settings
+
+    func loadSettings() {
+        let configDir = ConfigManager.defaultConfigDirectory
+        let config = (try? ConfigManager(configDirectory: configDir).load()) ?? GlobalConfig()
+        pauseConfig = config.pause ?? PauseConfig()
+
+        let all = (try? ProfileStore(configDirectory: configDir).loadAll()) ?? []
+        let wanted = activeProfileName ?? config.profiles.defaultProfile
+        editableProfile = all.first { $0.name == wanted }
+            ?? all.first { $0.appBundleIDs.contains("*") }
+            ?? all.first
+    }
+
+    func stickConfig(_ stick: String) -> StickConfig {
+        editableProfile?.sticks[stick] ?? StickConfig(mode: .disabled)
+    }
+
+    func setStickConfig(_ stick: String, _ config: StickConfig) {
+        editableProfile?.sticks[stick] = config
+        scheduleApply()
+    }
+
+    func setPauseConfig(_ config: PauseConfig) {
+        pauseConfig = config
+        scheduleApply()
+    }
+
+    /// Slider drags fire many changes; write files and restart the service once they settle.
+    private func scheduleApply() {
+        applyWorkItem?.cancel()
+        let item = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated { self?.applySettings() }
+        }
+        applyWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: item)
+    }
+
+    private func applySettings() {
+        let configDir = ConfigManager.defaultConfigDirectory
+        let configManager = ConfigManager(configDirectory: configDir)
+        do {
+            var config = (try? configManager.load()) ?? GlobalConfig()
+            config.pause = pauseConfig
+            if var profile = editableProfile {
+                profile.metadata?.modifiedAt = Date()
+                try ProfileStore(configDirectory: configDir).save(profile)
+                config.profiles.defaultProfile = profile.name
+            }
+            try configManager.save(config)
+        } catch {
+            logger.error("Failed to save settings: \(error.localizedDescription)")
+            loadError = error.localizedDescription
+            return
+        }
+        loadProfiles()
+        if isEnabled {
+            stopService()
+            startService()
+        }
     }
 
     // MARK: - Private
@@ -228,6 +297,9 @@ final class AppViewModel: ObservableObject {
                 guard let self else { return }
                 // Buffer input for 60Hz flush
                 self.inputBuffer[elementName] = value
+                if value > 0.5, !elementName.hasSuffix("Axis") {
+                    self.lastPressedElement = elementName
+                }
 
                 // Feed input monitor
                 guard abs(value) > 0.01, self.showInputMonitor else { return }
