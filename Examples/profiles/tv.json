@@ -175,7 +175,7 @@
       "responseCurve": {
         "type": "quadratic"
       },
-      "sensitivity": 1.5
+      "sensitivity": 1.2
     },
     "Right Thumbstick": {
       "deadzone": 0.15,

@@ -186,7 +186,7 @@ public final class AnalogHandler {
         // Create MouseDrivers for mouse-mode sticks
         for (stickName, stickState) in sticks where stickState.config.mode == .mouse {
             let driver = MouseDriver(mouseSimulator: mouseSimulator)
-            driver.sensitivity = stickState.config.sensitivity
+            // Sensitivity is already applied by StickProcessor; the driver stays at 1.0.
             driver.maxSpeed = globalMouseConfig.maxSpeed * globalMouseConfig.globalSensitivity
             driver.configure(tickRate: tickRate)
             mouseDrivers[stickName] = driver
@@ -194,9 +194,11 @@ public final class AnalogHandler {
 
         // Single unified tick timer for ALL active sticks (mouse, scroll, wasd, arrows)
         if !sticks.isEmpty {
-            tickTimer = Timer.scheduledTimer(withTimeInterval: tickInterval, repeats: true) { [weak self] _ in
+            let timer = Timer(timeInterval: tickInterval, repeats: true) { [weak self] _ in
                 self?.tick()
             }
+            RunLoop.main.add(timer, forMode: .common)
+            tickTimer = timer
         }
     }
 

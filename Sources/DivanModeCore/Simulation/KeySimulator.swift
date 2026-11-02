@@ -68,29 +68,73 @@ public protocol MouseSimulating {
 
 public final class MouseSimulator: MouseSimulating {
     private let eventSource: CGEventSource?
+    /// Sub-pixel position from the previous move, so slow stick movement accumulates.
     private var lastKnownPosition: CGPoint?
+    private var heldButtons: Set<ActionConfig.MouseClickAction.MouseButton> = []
 
     public init() {
         eventSource = CGEventSource(stateID: .hidSystemState)
     }
 
+    /// Where the cursor really is, in global top-left coordinates.
     private func getCurrentPosition() -> CGPoint {
-        let nsPos = NSEvent.mouseLocation
-        if let screen = NSScreen.main {
-            return CGPoint(x: nsPos.x, y: screen.frame.height - nsPos.y)
+        CGEvent(source: nil)?.location ?? .zero
+    }
+
+    /// Start from the remembered sub-pixel position only while the real cursor is still there.
+    /// If the trackpad, a screen edge or macOS moved it, continue from where it actually is
+    /// instead of jumping back.
+    private func basePosition() -> CGPoint {
+        let actual = getCurrentPosition()
+        guard let last = lastKnownPosition, abs(last.x - actual.x) <= 1.5, abs(last.y - actual.y) <= 1.5 else {
+            return actual
         }
-        return CGPoint(x: nsPos.x, y: nsPos.y)
+        return last
+    }
+
+    /// Keep the target on screen so the cursor never "drifts off" past an edge.
+    private func clampToDisplays(_ point: CGPoint) -> CGPoint {
+        var count: UInt32 = 0
+        CGGetActiveDisplayList(0, nil, &count)
+        var displays = [CGDirectDisplayID](repeating: 0, count: Int(count))
+        CGGetActiveDisplayList(count, &displays, &count)
+        let bounds = displays.map { CGDisplayBounds($0) }
+        if bounds.contains(where: { $0.contains(point) }) { return point }
+        guard let nearest = bounds.min(by: { distance(point, $0) < distance(point, $1) }) else { return point }
+        return CGPoint(
+            x: min(max(point.x, nearest.minX), nearest.maxX - 1),
+            y: min(max(point.y, nearest.minY), nearest.maxY - 1)
+        )
+    }
+
+    private func distance(_ point: CGPoint, _ rect: CGRect) -> CGFloat {
+        let dx = max(rect.minX - point.x, 0, point.x - rect.maxX)
+        let dy = max(rect.minY - point.y, 0, point.y - rect.maxY)
+        return dx * dx + dy * dy
     }
 
     public func moveMouse(dx: Double, dy: Double) throws {
-        let currentPos = lastKnownPosition ?? getCurrentPosition()
-        let newPos = CGPoint(x: currentPos.x + dx, y: currentPos.y + dy)
+        let currentPos = basePosition()
+        let newPos = clampToDisplays(CGPoint(x: currentPos.x + dx, y: currentPos.y + dy))
+
+        // While a button is held, macOS expects drag events, not plain moves.
+        let mouseType: CGEventType
+        let mouseButton: CGMouseButton
+        if heldButtons.contains(.left) {
+            (mouseType, mouseButton) = (.leftMouseDragged, .left)
+        } else if heldButtons.contains(.right) {
+            (mouseType, mouseButton) = (.rightMouseDragged, .right)
+        } else if heldButtons.contains(.middle) {
+            (mouseType, mouseButton) = (.otherMouseDragged, .center)
+        } else {
+            (mouseType, mouseButton) = (.mouseMoved, .left)
+        }
 
         guard let event = CGEvent(
             mouseEventSource: eventSource,
-            mouseType: .mouseMoved,
+            mouseType: mouseType,
             mouseCursorPosition: newPos,
-            mouseButton: .left
+            mouseButton: mouseButton
         ) else {
             throw SimulationError.eventCreationFailed
         }
@@ -99,7 +143,8 @@ public final class MouseSimulator: MouseSimulating {
     }
 
     public func click(button: ActionConfig.MouseClickAction.MouseButton, down: Bool) throws {
-        let pos = lastKnownPosition ?? getCurrentPosition()
+        let pos = basePosition()
+        if down { heldButtons.insert(button) } else { heldButtons.remove(button) }
 
         let mouseType: CGEventType
         let mouseButton: CGMouseButton

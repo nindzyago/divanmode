@@ -41,9 +41,11 @@ public final class PauseMonitor {
 
     public func start() {
         stop()
-        timer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in
             self?.evaluate()
         }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
         evaluate()
     }
 
