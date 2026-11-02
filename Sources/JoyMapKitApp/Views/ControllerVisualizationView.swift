@@ -17,13 +17,13 @@ struct ControllerVisualizationView: View {
                 // Controller body (single unified shape)
                 controllerBody
 
-                // Triggers
-                triggerBar("Left Trigger", flipped: false).offset(x: -108, y: -118)
-                triggerBar("Right Trigger", flipped: true).offset(x: 108, y: -118)
-
-                // Bumpers
-                bumper("Left Shoulder").offset(x: -108, y: -95)
-                bumper("Right Shoulder").offset(x: 108, y: -95)
+                // Triggers and bumpers (grouped to stay within ViewBuilder's 10-child limit on Swift 5.8)
+                Group {
+                    triggerBar("Left Trigger", flipped: false).offset(x: -108, y: -118)
+                    triggerBar("Right Trigger", flipped: true).offset(x: 108, y: -118)
+                    bumper("Left Shoulder").offset(x: -108, y: -95)
+                    bumper("Right Shoulder").offset(x: 108, y: -95)
+                }
 
                 // Left stick (upper-left)
                 analogStick(xAxis: "Left Thumbstick X Axis",

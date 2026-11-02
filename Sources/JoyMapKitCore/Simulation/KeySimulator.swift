@@ -101,10 +101,12 @@ public final class MouseSimulator: MouseSimulating {
     public func click(button: ActionConfig.MouseClickAction.MouseButton, down: Bool) throws {
         let pos = lastKnownPosition ?? getCurrentPosition()
 
-        let (mouseType, mouseButton): (CGEventType, CGMouseButton) = switch button {
-        case .left:   (down ? .leftMouseDown : .leftMouseUp, .left)
-        case .right:  (down ? .rightMouseDown : .rightMouseUp, .right)
-        case .middle: (down ? .otherMouseDown : .otherMouseUp, .center)
+        let mouseType: CGEventType
+        let mouseButton: CGMouseButton
+        switch button {
+        case .left:   (mouseType, mouseButton) = (down ? .leftMouseDown : .leftMouseUp, .left)
+        case .right:  (mouseType, mouseButton) = (down ? .rightMouseDown : .rightMouseUp, .right)
+        case .middle: (mouseType, mouseButton) = (down ? .otherMouseDown : .otherMouseUp, .center)
         }
 
         guard let event = CGEvent(
