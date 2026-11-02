@@ -12,6 +12,7 @@ public final class JoyMapService {
     private let profileResolver: ProfileResolver
     private let mappingEngine: MappingEngine
     private let analogHandler: AnalogHandler
+    private let pauseMonitor = PauseMonitor()
     private let logger = Logger(label: "com.joymapkit.service")
 
     private var config: GlobalConfig
@@ -86,8 +87,16 @@ public final class JoyMapService {
             self?.onControllerDisconnected(handle)
         }
         controllerManager.onInputChanged = { [weak self] handle, elementName, value in
-            self?.mappingEngine.handleInput(elementName: elementName, value: value, from: handle)
+            guard let self, self.status.pauseReason == nil else { return }
+            self.mappingEngine.handleInput(elementName: elementName, value: value, from: handle)
         }
+
+        // Stand aside while macOS navigates with the controller itself
+        pauseMonitor.onChange = { [weak self] reason in
+            self?.onPauseChanged(reason)
+        }
+        pauseMonitor.update(config: config.pause ?? PauseConfig())
+        pauseMonitor.start()
 
         // Wire app focus changes for auto-switching
         if autoSwitch {
@@ -106,6 +115,7 @@ public final class JoyMapService {
     }
 
     public func stop() {
+        pauseMonitor.stop()
         analogHandler.stop()
         mappingEngine.releaseAllHeldKeys()
         controllerManager.stopMonitoring()
@@ -169,6 +179,14 @@ public final class JoyMapService {
         analogHandler.releaseAllHeldInputs()
         mappingEngine.releaseAllHeldKeys()
         logger.info("Controller disconnected: \(handle.vendorName)")
+    }
+
+    private func onPauseChanged(_ reason: PauseMonitor.Reason?) {
+        status.pauseReason = reason?.description
+        if reason != nil {
+            analogHandler.releaseAllHeldInputs()
+            mappingEngine.releaseAllHeldKeys()
+        }
     }
 
     private func onAppChanged(_ app: AppIdentifier) {

@@ -7,6 +7,8 @@ public struct ServiceStatus: Equatable {
     public var activeProfileName: String?
     public var focusedApp: AppIdentifier?
     public var accessibilityGranted: Bool
+    /// Why mapping is currently paused, or nil while active.
+    public var pauseReason: String?
 
     public init() {
         self.isRunning = false

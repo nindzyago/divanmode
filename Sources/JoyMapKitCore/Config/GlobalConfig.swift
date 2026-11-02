@@ -7,6 +7,7 @@ public struct GlobalConfig: Codable, Equatable {
     public var input: InputConfig
     public var mouse: MouseConfig
     public var profiles: ProfilesConfig
+    public var pause: PauseConfig?
 
     public init() {
         self.version = 1
@@ -14,6 +15,28 @@ public struct GlobalConfig: Codable, Equatable {
         self.input = InputConfig()
         self.mouse = MouseConfig()
         self.profiles = ProfilesConfig()
+        self.pause = PauseConfig()
+    }
+}
+
+/// When JoyMapKit stands aside so macOS can handle the controller itself.
+public struct PauseConfig: Codable, Equatable {
+    /// Apps where mapping is paused while they are frontmost.
+    public var excludedBundleIDs: [String]
+    public var pauseInLaunchpad: Bool
+    public var pauseInAppSwitcher: Bool
+    public var pauseInMissionControl: Bool
+
+    public init(
+        excludedBundleIDs: [String] = [],
+        pauseInLaunchpad: Bool = true,
+        pauseInAppSwitcher: Bool = true,
+        pauseInMissionControl: Bool = false
+    ) {
+        self.excludedBundleIDs = excludedBundleIDs
+        self.pauseInLaunchpad = pauseInLaunchpad
+        self.pauseInAppSwitcher = pauseInAppSwitcher
+        self.pauseInMissionControl = pauseInMissionControl
     }
 }
 
