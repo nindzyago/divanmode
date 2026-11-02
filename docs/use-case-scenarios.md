@@ -1,6 +1,6 @@
-# How People Use JoyMapKit
+# How People Use DivanMode
 
-Real scenarios showing how JoyMapKit fits into everyday workflows.
+Real scenarios showing how DivanMode fits into everyday workflows.
 
 ---
 
@@ -8,7 +8,7 @@ Real scenarios showing how JoyMapKit fits into everyday workflows.
 
 You're pair-programming with Claude Code in Ghostty, but you're leaned back on the couch with a DualSense controller instead of hunched over a keyboard.
 
-**The setup:** JoyMapKit auto-switches to the `ghostty-terminal` profile when Ghostty is focused.
+**The setup:** DivanMode auto-switches to the `ghostty-terminal` profile when Ghostty is focused.
 
 | Controller | Action |
 |---|---|
@@ -22,7 +22,7 @@ You're pair-programming with Claude Code in Ghostty, but you're leaned back on t
 | Left Trigger | Right click |
 | Menu (turbo) | Hold + any button for rapid-fire repeats |
 
-You press B to start voice mode, describe what you want Claude to build, read the output by scrolling with the left stick, and press A to accept. When you need to switch to a browser tab to check docs, Cmd+Tab takes you to Safari and JoyMapKit swaps to the default profile automatically.
+You press B to start voice mode, describe what you want Claude to build, read the output by scrolling with the left stick, and press A to accept. When you need to switch to a browser tab to check docs, Cmd+Tab takes you to Safari and DivanMode swaps to the default profile automatically.
 
 **Included profile:** `Examples/profiles/ghostty-terminal.json`
 
@@ -97,7 +97,7 @@ You walk around freely, advance slides with A, switch to a live terminal demo wi
 
 ## Accessibility - Full Desktop Control
 
-You have limited use of a keyboard and mouse but can comfortably hold a gamepad. JoyMapKit turns it into a complete desktop input device.
+You have limited use of a keyboard and mouse but can comfortably hold a gamepad. DivanMode turns it into a complete desktop input device.
 
 **What you get out of the box with the default profile:**
 - Mouse cursor via right stick (adjustable sensitivity and response curve for precision)
@@ -144,4 +144,4 @@ Every scenario above is just a JSON profile. To build your own:
 5. Configure stick modes, deadzones, and response curves to taste
 6. Save -- it's live immediately
 
-Profiles are stored in `~/.config/joymapkit/profiles/` and can be shared as plain JSON files.
+Profiles are stored in `~/.config/divanmode/profiles/` and can be shared as plain JSON files.

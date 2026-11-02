@@ -2,20 +2,20 @@
 import PackageDescription
 
 let package = Package(
-    name: "JoyMapKit",
+    name: "DivanMode",
     platforms: [
         .macOS(.v13),
     ],
     products: [
-        .library(name: "JoyMapKitCore", targets: ["JoyMapKitCore"]),
-        .executable(name: "JoyMapKitApp", targets: ["JoyMapKitApp"]),
+        .library(name: "DivanModeCore", targets: ["DivanModeCore"]),
+        .executable(name: "DivanModeApp", targets: ["DivanModeApp"]),
     ],
     dependencies: [
         .package(url: "https://github.com/apple/swift-log.git", from: "1.5.0"),
     ],
     targets: [
         .target(
-            name: "JoyMapKitCore",
+            name: "DivanModeCore",
             dependencies: [
                 .product(name: "Logging", package: "swift-log"),
             ],
@@ -27,17 +27,17 @@ let package = Package(
             ]
         ),
         .executableTarget(
-            name: "JoyMapKitApp",
+            name: "DivanModeApp",
             dependencies: [
-                "JoyMapKitCore",
+                "DivanModeCore",
             ],
             linkerSettings: [
                 .linkedFramework("SwiftUI"),
             ]
         ),
         .testTarget(
-            name: "JoyMapKitCoreTests",
-            dependencies: ["JoyMapKitCore"]
+            name: "DivanModeCoreTests",
+            dependencies: ["DivanModeCore"]
         ),
     ]
 )

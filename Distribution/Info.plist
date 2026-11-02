@@ -4,17 +4,17 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleIdentifier</key>
-    <string>com.joymapkit.app</string>
+    <string>com.divanmode.app</string>
     <key>CFBundleName</key>
-    <string>JoyMapKit</string>
+    <string>DivanMode</string>
     <key>CFBundleDisplayName</key>
-    <string>JoyMapKit</string>
+    <string>DivanMode</string>
     <key>CFBundleVersion</key>
     <string>1</string>
     <key>CFBundleShortVersionString</key>
     <string>0.2.0</string>
     <key>CFBundleExecutable</key>
-    <string>JoyMapKit</string>
+    <string>DivanMode</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>LSMinimumSystemVersion</key>
@@ -26,6 +26,6 @@
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>NSAccessibilityUsageDescription</key>
-    <string>JoyMapKit requires Accessibility access to simulate keyboard and mouse input from gamepad buttons.</string>
+    <string>DivanMode requires Accessibility access to simulate keyboard and mouse input from gamepad buttons.</string>
 </dict>
 </plist>

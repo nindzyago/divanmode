@@ -10,3 +10,4 @@ DerivedData/
 *.dmg
 *.zip
 .claude/plans/
+/.build-clt

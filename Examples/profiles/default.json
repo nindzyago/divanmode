@@ -3,7 +3,7 @@
   "name": "default",
   "version": 1,
   "metadata": {
-    "author": "JoyMapKit",
+    "author": "DivanMode",
     "description": "Default profile with common desktop navigation mappings"
   },
   "appBundleIDs": ["*"],

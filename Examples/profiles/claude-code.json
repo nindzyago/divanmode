@@ -3,7 +3,7 @@
   "name": "claude-code",
   "version": 1,
   "metadata": {
-    "author": "JoyMapKit",
+    "author": "DivanMode",
     "description": "Claude Code / terminal workflow profile. Right stick controls mouse, left stick scrolls, triggers click, face buttons for common shortcuts."
   },
   "appBundleIDs": ["*"],

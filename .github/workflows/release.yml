@@ -19,26 +19,26 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"
 
           # Create .app bundle
-          APP_DIR="JoyMapKit.app/Contents"
+          APP_DIR="DivanMode.app/Contents"
           mkdir -p "$APP_DIR/MacOS" "$APP_DIR/Resources"
-          cp .build/release/JoyMapKitApp "$APP_DIR/MacOS/JoyMapKit"
+          cp .build/release/DivanModeApp "$APP_DIR/MacOS/DivanMode"
           cp Distribution/Info.plist "$APP_DIR/"
           if [ -f Distribution/AppIcon.icns ]; then
             cp Distribution/AppIcon.icns "$APP_DIR/Resources/"
           fi
-          strip "$APP_DIR/MacOS/JoyMapKit"
+          strip "$APP_DIR/MacOS/DivanMode"
 
           # Create DMG with drag-to-Applications
           DMG_DIR="/tmp/dmg-staging"
           mkdir -p "$DMG_DIR"
-          cp -R JoyMapKit.app "$DMG_DIR/"
+          cp -R DivanMode.app "$DMG_DIR/"
           ln -s /Applications "$DMG_DIR/Applications"
-          hdiutil create -volname "JoyMapKit" \
+          hdiutil create -volname "DivanMode" \
             -srcfolder "$DMG_DIR" \
             -ov -format UDZO \
-            "JoyMapKit-${VERSION}.dmg"
+            "DivanMode-${VERSION}.dmg"
 
-          echo "DMG=JoyMapKit-${VERSION}.dmg" >> "$GITHUB_ENV"
+          echo "DMG=DivanMode-${VERSION}.dmg" >> "$GITHUB_ENV"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2

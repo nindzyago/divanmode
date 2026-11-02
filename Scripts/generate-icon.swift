@@ -1,6 +1,6 @@
 #!/usr/bin/env swift
 // generate-icon.swift
-// Generates a macOS .icns app icon for JoyMapKit.
+// Generates a macOS .icns app icon for DivanMode.
 // Usage: swift Scripts/generate-icon.swift
 
 import AppKit
@@ -29,7 +29,7 @@ func hex(_ hex: UInt32, alpha: CGFloat = 1.0) -> NSColor {
 // MARK: - Drawing
 // ---------------------------------------------------------------------------
 
-/// Draw the JoyMapKit icon into the current NSGraphicsContext at the given
+/// Draw the DivanMode icon into the current NSGraphicsContext at the given
 /// pixel size.  Every coordinate is expressed as a fraction of `size` so the
 /// drawing scales uniformly.
 func drawIcon(size: CGFloat) {

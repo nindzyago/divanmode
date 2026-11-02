@@ -1,0 +1,202 @@
+{
+  "appBundleIDs": [
+    "*"
+  ],
+  "bindings": [
+    {
+      "action": {
+        "button": "left",
+        "type": "mouseClick"
+      },
+      "input": {
+        "element": "Button A",
+        "type": "single"
+      }
+    },
+    {
+      "action": {
+        "button": "left",
+        "type": "mouseClick"
+      },
+      "input": {
+        "element": "Touchpad Button",
+        "type": "single"
+      }
+    },
+    {
+      "action": {
+        "button": "right",
+        "type": "mouseClick"
+      },
+      "input": {
+        "element": "Button B",
+        "type": "single"
+      }
+    },
+    {
+      "action": {
+        "key": "Escape",
+        "keyCode": 53,
+        "modifiers": [],
+        "type": "keyPress"
+      },
+      "input": {
+        "element": "Button X",
+        "type": "single"
+      }
+    },
+    {
+      "action": {
+        "key": "Space",
+        "keyCode": 49,
+        "modifiers": [],
+        "type": "keyPress"
+      },
+      "input": {
+        "element": "Button Y",
+        "type": "single"
+      }
+    },
+    {
+      "action": {
+        "key": "Return",
+        "keyCode": 36,
+        "modifiers": [],
+        "type": "keyPress"
+      },
+      "input": {
+        "element": "Button Menu",
+        "type": "single"
+      }
+    },
+    {
+      "action": {
+        "key": "F",
+        "keyCode": 3,
+        "modifiers": [],
+        "type": "keyPress"
+      },
+      "input": {
+        "element": "Left Shoulder",
+        "type": "single"
+      }
+    },
+    {
+      "action": {
+        "key": "M",
+        "keyCode": 46,
+        "modifiers": [],
+        "type": "keyPress"
+      },
+      "input": {
+        "element": "Right Shoulder",
+        "type": "single"
+      }
+    },
+    {
+      "action": {
+        "key": "Up Arrow",
+        "keyCode": 126,
+        "modifiers": [],
+        "type": "keyPress"
+      },
+      "holdBehavior": {
+        "repeatIntervalMs": 120,
+        "type": "whileHeld"
+      },
+      "input": {
+        "element": "Direction Pad Up",
+        "type": "single"
+      }
+    },
+    {
+      "action": {
+        "key": "Down Arrow",
+        "keyCode": 125,
+        "modifiers": [],
+        "type": "keyPress"
+      },
+      "holdBehavior": {
+        "repeatIntervalMs": 120,
+        "type": "whileHeld"
+      },
+      "input": {
+        "element": "Direction Pad Down",
+        "type": "single"
+      }
+    },
+    {
+      "action": {
+        "key": "Left Arrow",
+        "keyCode": 123,
+        "modifiers": [],
+        "type": "keyPress"
+      },
+      "holdBehavior": {
+        "repeatIntervalMs": 120,
+        "type": "whileHeld"
+      },
+      "input": {
+        "element": "Direction Pad Left",
+        "type": "single"
+      }
+    },
+    {
+      "action": {
+        "key": "Right Arrow",
+        "keyCode": 124,
+        "modifiers": [],
+        "type": "keyPress"
+      },
+      "holdBehavior": {
+        "repeatIntervalMs": 120,
+        "type": "whileHeld"
+      },
+      "input": {
+        "element": "Direction Pad Right",
+        "type": "single"
+      }
+    }
+  ],
+  "id": "6C1D2B7E-4F0A-4E55-9B8C-2D7A1E0F3B21",
+  "layers": [],
+  "metadata": {
+    "author": "DivanMode",
+    "createdAt": "2026-11-02T00:00:00Z",
+    "description": "Couch / TV: left stick = mouse, right stick = scroll, Cross = click, D-pad = arrows",
+    "modifiedAt": "2026-11-02T00:00:00Z"
+  },
+  "name": "TV",
+  "sticks": {
+    "Left Thumbstick": {
+      "deadzone": 0.12,
+      "mode": "mouse",
+      "outerDeadzone": 0.95,
+      "responseCurve": {
+        "type": "quadratic"
+      },
+      "sensitivity": 1.5
+    },
+    "Right Thumbstick": {
+      "deadzone": 0.15,
+      "mode": "scroll",
+      "outerDeadzone": 0.95,
+      "responseCurve": {
+        "type": "linear"
+      },
+      "scrollSpeed": 15,
+      "sensitivity": 1.0
+    }
+  },
+  "triggers": {
+    "Left Trigger": {
+      "mode": "disabled",
+      "threshold": 0.3
+    },
+    "Right Trigger": {
+      "mode": "disabled",
+      "threshold": 0.3
+    }
+  },
+  "version": 1
+}
