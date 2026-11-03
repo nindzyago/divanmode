@@ -2,8 +2,17 @@ import SwiftUI
 import AppKit
 import DivanModeCore
 
-/// DivanMode lives in the menu bar. Windows open only when asked for, never at launch.
+/// DivanMode lives in the menu bar and the Dock. Windows open only when asked for, never at launch.
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// Opens the settings window; set from SwiftUI, which has `openWindow`.
+    private(set) static var openSettings: (() -> Void)?
+
+    @discardableResult
+    static func registerOpenSettings(_ open: @escaping () -> Void) -> Bool {
+        openSettings = open
+        return true
+    }
+
     func applicationWillFinishLaunching(_ notification: Notification) {
         // Don't let macOS reopen the settings window on login (window restoration).
         UserDefaults.standard.set(false, forKey: "NSQuitAlwaysKeepsWindows")
@@ -18,8 +27,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Clicking the Dock icon opens settings. The menu bar icon can be hidden on a crowded
+    /// menu bar (a TV-scaled display is only ~1024 points wide), so the Dock is the sure way in.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        false
+        if !flag {
+            NSApp.activate(ignoringOtherApps: true)
+            if let open = Self.openSettings {
+                open()
+            } else {
+                print("DivanMode: Dock reopen before openWindow was available")
+            }
+        }
+        return true
     }
 
     /// Closing the settings window must not quit a menu bar app.
@@ -38,20 +57,19 @@ struct DivanModeApp: App {
             MenuBarView(viewModel: viewModel)
                 .frame(width: 300)
         } label: {
-            Image(systemName: viewModel.isEnabled && !viewModel.controllers.isEmpty
-                ? "sofa.fill"
-                : "sofa")
+            MenuBarLabel(viewModel: viewModel)
         }
         .menuBarExtraStyle(.window)
 
         Window("DivanMode", id: "settings") {
             // Small minimum so it fits a TV-scaled display (e.g. 1024×640 points).
             SettingsView(viewModel: viewModel)
-                .frame(minWidth: 680, idealWidth: 860, minHeight: 460, idealHeight: 600)
+                .frame(minWidth: 680, idealWidth: 760, maxWidth: .infinity, minHeight: 460, idealHeight: 520, maxHeight: .infinity)
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
-        .defaultSize(width: 860, height: 580)
+        .defaultSize(width: 760, height: 520)
+        .commands { SettingsCommands() }
 
         Window("Input Monitor", id: "input-monitor") {
             InputMonitorView(viewModel: viewModel)
@@ -76,6 +94,34 @@ struct DivanModeApp: App {
         Window("About DivanMode", id: "about") {
             AboutView()
                 .frame(width: 340, height: 260)
+        }
+    }
+}
+
+/// Menu bar icon. Also hands `openWindow` to the app delegate for Dock clicks.
+private struct MenuBarLabel: View {
+    @ObservedObject var viewModel: AppViewModel
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Image(systemName: viewModel.isEnabled && !viewModel.controllers.isEmpty ? "sofa.fill" : "sofa")
+            .onAppear {
+                AppDelegate.registerOpenSettings { openWindow(id: "settings") }
+            }
+    }
+}
+
+/// DivanMode → Settings… (⌘,) in the app menu, now that the app shows in the Dock.
+private struct SettingsCommands: Commands {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some Commands {
+        // Commands are built at launch, before any view appears (the menu bar label may be
+        // hidden on a crowded menu bar), so hand `openWindow` to the delegate from here.
+        let _ = AppDelegate.registerOpenSettings { openWindow(id: "settings") }
+        CommandGroup(replacing: .appSettings) {
+            Button("Настройки…") { openWindow(id: "settings") }
+                .keyboardShortcut(",")
         }
     }
 }
