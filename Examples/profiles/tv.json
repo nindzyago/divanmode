@@ -71,9 +71,11 @@
     },
     {
       "action": {
-        "key": "F",
-        "keyCode": 3,
-        "modifiers": [],
+        "key": "Tab",
+        "keyCode": 48,
+        "modifiers": [
+          "shift"
+        ],
         "type": "keyPress"
       },
       "input": {
@@ -83,8 +85,8 @@
     },
     {
       "action": {
-        "key": "M",
-        "keyCode": 46,
+        "key": "Tab",
+        "keyCode": 48,
         "modifiers": [],
         "type": "keyPress"
       },
@@ -163,7 +165,7 @@
   "metadata": {
     "author": "DivanMode",
     "createdAt": "2026-11-02T00:00:00Z",
-    "description": "Couch / TV: left stick = mouse, right stick = scroll, Cross = click, D-pad = arrows",
+    "description": "Couch / TV: left stick = mouse, right stick = scroll, L1/R1 = focus zones, L2/R2 = desktops",
     "modifiedAt": "2026-11-02T00:00:00Z"
   },
   "name": "TV",
@@ -190,12 +192,28 @@
   },
   "triggers": {
     "Left Trigger": {
-      "mode": "disabled",
-      "threshold": 0.3
+      "action": {
+        "key": "Left Arrow",
+        "keyCode": 123,
+        "modifiers": [
+          "control"
+        ],
+        "type": "keyPress"
+      },
+      "mode": "digital",
+      "threshold": 0.5
     },
     "Right Trigger": {
-      "mode": "disabled",
-      "threshold": 0.3
+      "action": {
+        "key": "Right Arrow",
+        "keyCode": 124,
+        "modifiers": [
+          "control"
+        ],
+        "type": "keyPress"
+      },
+      "mode": "digital",
+      "threshold": 0.5
     }
   },
   "version": 1

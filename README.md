@@ -66,7 +66,8 @@ The `tv.json` profile maps the controller like this:
 | □ | Escape |
 | Options | Return |
 | D-pad | Arrow keys (repeat while held) |
-| L1 / R1 | F / M (YouTube full screen / mute) |
+| L1 / R1 | Previous / next focus zone (⇧Tab / Tab) |
+| L2 / R2 | Previous / next desktop (⌃← / ⌃→) |
 
 ## Credits
 

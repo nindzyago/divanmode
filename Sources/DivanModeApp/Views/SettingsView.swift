@@ -318,14 +318,13 @@ struct ButtonsPage: View {
         PageHeader(title: "Кнопки", subtitle: "Что делает каждая кнопка в профиле «\(viewModel.editableProfile?.name ?? "—")».")
         Card(padding: 6) {
             VStack(spacing: 0) {
-                let bindings = viewModel.editableProfile?.bindings ?? []
-                ForEach(Array(bindings.enumerated()), id: \.offset) { index, binding in
+                ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                     if index > 0 { Divider().padding(.leading, 56) }
                     HStack(spacing: 14) {
-                        ButtonGlyph(element: inputElement(binding.input))
-                        Text(inputName(binding.input))
+                        ButtonGlyph(element: row.element)
+                        Text(row.name)
                         Spacer()
-                        Text(actionText(binding.action))
+                        Text(row.action)
                             .foregroundStyle(.secondary)
                     }
                     .padding(.horizontal, 12)
@@ -338,12 +337,37 @@ struct ButtonsPage: View {
             .foregroundStyle(.secondary)
     }
 
+    private struct Row { let element: String; let name: String; let action: String }
+
+    /// Button bindings followed by the triggers, which a profile stores separately.
+    private var rows: [Row] {
+        guard let profile = viewModel.editableProfile else { return [] }
+        var rows = profile.bindings.map {
+            Row(element: inputElement($0.input), name: inputName($0.input), action: actionText($0.action))
+        }
+        for trigger in ["Left Trigger", "Right Trigger"] {
+            guard let config = profile.triggers[trigger], config.mode != .disabled, let action = config.action else { continue }
+            rows.append(Row(element: trigger, name: ControllerNames.name(for: trigger), action: actionText(action)))
+        }
+        return rows
+    }
+
     private func inputElement(_ input: InputSpec) -> String {
         switch input {
         case .single(let element): return element
         case .chord(let elements), .sequence(let elements, _): return elements.first ?? ""
         }
     }
+
+    private struct ShortcutKey: Hashable { let code: UInt16; let modifiers: Set<String> }
+
+    /// Shortcuts the couch profile relies on, described by what they do.
+    private static let knownShortcuts: [ShortcutKey: String] = [
+        ShortcutKey(code: 48, modifiers: []): "Следующая зона (Tab)",
+        ShortcutKey(code: 48, modifiers: ["shift"]): "Предыдущая зона (⇧Tab)",
+        ShortcutKey(code: 123, modifiers: ["control"]): "Рабочий стол слева (⌃←)",
+        ShortcutKey(code: 124, modifiers: ["control"]): "Рабочий стол справа (⌃→)",
+    ]
 
     private func inputName(_ input: InputSpec) -> String {
         switch input {
@@ -356,6 +380,9 @@ struct ButtonsPage: View {
     private func actionText(_ action: ActionConfig) -> String {
         switch action {
         case .keyPress(let key):
+            if let known = Self.knownShortcuts[ShortcutKey(code: key.keyCode, modifiers: Set(key.modifiers.map(\.rawValue)))] {
+                return known
+            }
             let mods = key.modifiers.map { modifier -> String in
                 switch modifier {
                 case .command: return "⌘"
