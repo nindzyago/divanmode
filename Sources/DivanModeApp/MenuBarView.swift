@@ -17,6 +17,21 @@ struct MenuBarView: View {
 
             controllerCard
 
+            if viewModel.lidModeAvailable {
+                HStack {
+                    Image(systemName: "laptopcomputer")
+                        .frame(width: 18)
+                        .foregroundStyle(.secondary)
+                    Text("Не спать с закрытой крышкой")
+                    Spacer()
+                    Toggle("", isOn: Binding(get: { viewModel.lidModeOn }, set: { viewModel.setLidMode($0) }))
+                        .toggleStyle(.switch)
+                        .labelsHidden()
+                        .controlSize(.small)
+                }
+                .padding(.horizontal, 8)
+            }
+
             if viewModel.profiles.count > 1 {
                 profilePicker
             }

@@ -37,6 +37,7 @@ app: build
 	cp .build/release/DivanModeApp $(APP_BUNDLE)/Contents/MacOS/DivanMode
 	@# Copy icon
 	cp Distribution/AppIcon.icns $(APP_BUNDLE)/Contents/Resources/AppIcon.icns
+	cp Distribution/Resources/* Scripts/allow-lid-mode.sh $(APP_BUNDLE)/Contents/Resources/
 	@# Generate minimal PkgInfo
 	echo -n "APPL????" > $(APP_BUNDLE)/Contents/PkgInfo
 	@# Code sign (ad-hoc for local use, replace with identity for distribution)

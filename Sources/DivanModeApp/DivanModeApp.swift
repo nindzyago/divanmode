@@ -6,6 +6,8 @@ import DivanModeCore
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Opens the settings window; set from SwiftUI, which has `openWindow`.
     private(set) static var openSettings: (() -> Void)?
+    /// Cleanup to run at quit, such as restoring normal sleep.
+    static var willTerminate: (() -> Void)?
 
     @discardableResult
     static func registerOpenSettings(_ open: @escaping () -> Void) -> Bool {
@@ -39,6 +41,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         return true
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        Self.willTerminate?()
     }
 
     /// Closing the settings window must not quit a menu bar app.

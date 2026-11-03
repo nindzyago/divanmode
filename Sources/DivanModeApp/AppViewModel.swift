@@ -30,6 +30,10 @@ final class AppViewModel: ObservableObject {
     @Published var editableProfile: Profile?
     @Published var pauseConfig = PauseConfig()
     @Published var launchAtLogin = false
+    /// Lid mode: keep running with the lid closed (see LidMode).
+    @Published var lidModeAvailable = false
+    @Published var lidModeOn = false
+    @Published var lidModeNote: String?
 
     private var service: JoyMapService?
     private var controllerManager: ControllerManager?
@@ -39,6 +43,8 @@ final class AppViewModel: ObservableObject {
     private var inputDirty = false
     private var pendingLastPressed: String?
     private var applyWorkItem: DispatchWorkItem?
+    private var lidTimer: Timer?
+    private static let ownsLidModeKey = "divanModeTurnedOnLidMode"
 
     struct ControllerInfo: Identifiable {
         let id: UUID
@@ -68,6 +74,7 @@ final class AppViewModel: ObservableObject {
             _ = PermissionChecker.checkAccessibility(prompt: true)
         }
         ensureLaunchAtLogin()
+        startLidModeMonitoring()
         installDefaultProfilesIfNeeded()
         loadProfiles()
         startControllerMonitoring()
@@ -200,6 +207,57 @@ final class AppViewModel: ObservableObject {
         }
         UserDefaults.standard.set(!enabled, forKey: Self.userDisabledLoginKey)
         launchAtLogin = service.status == .enabled
+    }
+
+    // MARK: - Lid mode
+
+    func setLidMode(_ on: Bool) {
+        if on && LidMode.isOnBattery() {
+            lidModeNote = "Подключите Mac к зарядке: от батареи режим не включается"
+            return
+        }
+        if LidMode.set(on) {
+            UserDefaults.standard.set(on, forKey: Self.ownsLidModeKey)
+            lidModeNote = nil
+        } else {
+            lidModeNote = "Не получилось. Разрешение для pmset установлено?"
+        }
+        refreshLidMode()
+    }
+
+    /// Normal sleep comes back when DivanMode quits, if DivanMode was the one that disabled it:
+    /// `pmset disablesleep` otherwise survives even a reboot.
+    func restoreSleepIfOwned() {
+        guard UserDefaults.standard.bool(forKey: Self.ownsLidModeKey), LidMode.isOn() else { return }
+        LidMode.set(false)
+        UserDefaults.standard.set(false, forKey: Self.ownsLidModeKey)
+    }
+
+    private func refreshLidMode() {
+        let available = LidMode.isAvailable()
+        let on = LidMode.isOn()
+        if available != lidModeAvailable { lidModeAvailable = available }
+        if on != lidModeOn { lidModeOn = on }
+    }
+
+    private func startLidModeMonitoring() {
+        refreshLidMode()
+        AppDelegate.willTerminate = { [weak self] in
+            MainActor.assumeIsolated { self?.restoreSleepIfOwned() }
+        }
+        // Unplugged with lid mode on: a closed Mac would drain the battery and heat up in a bag.
+        lidTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.refreshLidMode()
+                if self.lidModeOn, UserDefaults.standard.bool(forKey: Self.ownsLidModeKey), LidMode.isOnBattery() {
+                    LidMode.set(false)
+                    UserDefaults.standard.set(false, forKey: Self.ownsLidModeKey)
+                    self.lidModeNote = "Выключено: Mac отключили от зарядки"
+                    self.refreshLidMode()
+                }
+            }
+        }
     }
 
     func openAccessibilitySettings() {
@@ -402,6 +460,7 @@ final class AppViewModel: ObservableObject {
     deinit {
         displayTimer?.invalidate()
         permissionTimer?.invalidate()
+        lidTimer?.invalidate()
     }
 }
 

@@ -39,7 +39,7 @@ rm -rf $APP
 mkdir -p $APP/Contents/MacOS $APP/Contents/Resources
 cp $ROOT/Distribution/Info.plist $APP/Contents/
 cp $OUT/DivanMode $APP/Contents/MacOS/DivanMode
-cp $ROOT/Distribution/AppIcon.icns $ROOT/Distribution/Resources/* $APP/Contents/Resources/
+cp $ROOT/Distribution/AppIcon.icns $ROOT/Distribution/Resources/* $ROOT/Scripts/allow-lid-mode.sh $APP/Contents/Resources/
 printf 'APPL????' > $APP/Contents/PkgInfo
 codesign --force --sign "${DIVANMODE_SIGN_IDENTITY:--}" \
     --entitlements $ROOT/Distribution/Entitlements/DivanMode.entitlements $APP
