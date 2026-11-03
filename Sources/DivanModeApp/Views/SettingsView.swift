@@ -402,7 +402,8 @@ struct PausePage: View {
                     Toggle("", isOn: pause.pauseInLaunchpad).toggleStyle(.switch).labelsHidden()
                 }
                 Divider()
-                SettingRow(symbol: "command", color: .indigo, title: "Переключатель приложений ⌘-Tab") {
+                SettingRow(symbol: "command", color: .indigo, title: "Переключатель приложений",
+                           detail: "⌘-Tab и зажатая кнопка PS") {
                     Toggle("", isOn: pause.pauseInAppSwitcher).toggleStyle(.switch).labelsHidden()
                 }
                 Divider()

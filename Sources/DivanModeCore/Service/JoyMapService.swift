@@ -87,7 +87,11 @@ public final class JoyMapService {
             self?.onControllerDisconnected(handle)
         }
         controllerManager.onInputChanged = { [weak self] handle, elementName, value in
-            guard let self, self.status.pauseReason == nil else { return }
+            guard let self else { return }
+            if elementName == "Button Home" {
+                self.pauseMonitor.setHomeButtonHeld(value > 0.5)
+            }
+            guard self.status.pauseReason == nil else { return }
             self.mappingEngine.handleInput(elementName: elementName, value: value, from: handle)
         }
 

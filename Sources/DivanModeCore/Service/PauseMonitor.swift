@@ -10,6 +10,7 @@ public final class PauseMonitor {
         case excludedApp(String)
         case launchpad
         case appSwitcher
+        case homeButton
         case missionControl
 
         public var description: String {
@@ -17,6 +18,7 @@ public final class PauseMonitor {
             case .excludedApp(let bundleID): return "app \(bundleID)"
             case .launchpad: return "Launchpad"
             case .appSwitcher: return "App Switcher"
+            case .homeButton: return "PS button"
             case .missionControl: return "Mission Control"
             }
         }
@@ -28,6 +30,9 @@ public final class PauseMonitor {
     private var config: PauseConfig
     private var timer: Timer?
     private var lastOverlaySignature = ""
+    private var lastSystemSignature = ""
+    /// While the PS / Home button is held (and briefly after), macOS shows its own switcher.
+    private var homeButtonPauseUntil = Date.distantPast
     private let logger = Logger(label: "com.divanmode.pause")
 
     public init(config: PauseConfig = PauseConfig()) {
@@ -49,6 +54,13 @@ public final class PauseMonitor {
         evaluate()
     }
 
+    /// Holding PS opens macOS's app switcher, which the controller then drives itself.
+    /// Pause while it is held and for a moment after release so the switch can finish.
+    public func setHomeButtonHeld(_ held: Bool) {
+        homeButtonPauseUntil = held ? .distantFuture : Date().addingTimeInterval(0.6)
+        evaluate()
+    }
+
     public func stop() {
         timer?.invalidate()
         timer = nil
@@ -63,6 +75,8 @@ public final class PauseMonitor {
             newReason = .excludedApp(bundleID)
         } else if let overlay = visibleDockOverlay(), isEnabled(overlay) {
             newReason = overlay
+        } else if Date() < homeButtonPauseUntil, isEnabled(.homeButton) {
+            newReason = .homeButton
         }
 
         guard newReason != reason else { return }
@@ -74,10 +88,24 @@ public final class PauseMonitor {
     private func isEnabled(_ overlay: Reason) -> Bool {
         switch overlay {
         case .launchpad: return config.pauseInLaunchpad
-        case .appSwitcher: return config.pauseInAppSwitcher
+        case .appSwitcher, .homeButton: return config.pauseInAppSwitcher
         case .missionControl: return config.pauseInMissionControl
         case .excludedApp: return true
         }
+    }
+
+    /// Log other system windows drawn above apps, to learn which process draws a given overlay.
+    private func logSystemOverlays(_ windows: [[String: Any]]) {
+        let ownApp = ProcessInfo.processInfo.processName
+        let signature = windows.compactMap { window -> String? in
+            let owner = window[kCGWindowOwnerName as String] as? String ?? "?"
+            let layer = window[kCGWindowLayer as String] as? Int ?? 0
+            guard layer > 25, owner != "Dock", owner != ownApp, owner != "Window Server" else { return nil }
+            return "\(owner)@\(layer)"
+        }.joined(separator: ", ")
+        guard signature != lastSystemSignature else { return }
+        lastSystemSignature = signature
+        if !signature.isEmpty { logger.info("System overlay windows: \(signature)") }
     }
 
     /// Launchpad, the ⌘-Tab switcher and Mission Control are all windows of the Dock
@@ -111,6 +139,8 @@ public final class PauseMonitor {
             }
             if found == nil { found = kind }
         }
+
+        logSystemOverlays(windows)
 
         // Log what the Dock shows so window names can be checked on this macOS version.
         let joined = signature.joined(separator: ", ")
