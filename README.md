@@ -50,13 +50,7 @@ Then open **System Settings → Privacy & Security → Accessibility** and enabl
 
 ## Lid closed
 
-macOS sleeps when you close the lid, whatever idle-sleep blockers say. DivanMode can keep the Mac running with the lid closed using `pmset disablesleep`. Run once and enter your admin password:
-
-```bash
-Scripts/allow-lid-mode.sh
-```
-
-It allows exactly `pmset -a disablesleep 1` and `0` without a password, nothing else. Then switch **Don't sleep with the lid closed** in the menu or in Settings → General. DivanMode turns it back off when the Mac runs on battery and when DivanMode quits. `Scripts/allow-lid-mode.sh --uninstall` removes the rule.
+An earlier version had a "don't sleep with the lid closed" switch based on `pmset disablesleep`. It was removed: on an older Mac running macOS through OpenCore Legacy Patcher, keeping the system awake with the lid closed hung WindowServer and the watchdog restarted the Mac. Use an external display in clamshell mode instead. If you installed the rule, remove it with `Scripts/allow-lid-mode.sh --uninstall`.
 
 ## Configuration
 
@@ -103,7 +97,7 @@ MIT. See [LICENSE](LICENSE). The original JoyMapKit copyright notice is preserve
 - Окно настроек на русском: живая картинка DualShock 4 с подсветкой нажатых кнопок и отдельные режим, скорость, мёртвая зона и кривая отклика для каждого стика.
 - Поддерживает DualShock 4, DualSense, Xbox, Switch Pro и MFi-геймпады, без драйверов.
 
-**Закрытая крышка:** один раз выполните `Scripts/allow-lid-mode.sh` (спросит пароль администратора) и включайте «Не спать с закрытой крышкой» в меню или настройках. От батареи и при выходе из DivanMode режим выключается сам.
+**Закрытая крышка:** переключатель «Не спать с закрытой крышкой» убран: на старом Mac с OpenCore Legacy Patcher это приводило к зависанию WindowServer и перезагрузке. Если ставили правило, удалите его: `Scripts/allow-lid-mode.sh --uninstall`.
 
 **Установка:** `make install-app` (если есть Xcode) или `Scripts/build-clt.sh --install` (если есть только Command Line Tools). Потом включите **DivanMode** в Системных настройках → Конфиденциальность и безопасность → Универсальный доступ.
 

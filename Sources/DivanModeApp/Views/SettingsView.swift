@@ -560,8 +560,6 @@ struct GeneralPage: View {
                     }
                 }
                 Divider()
-                LidModeRow(viewModel: viewModel)
-                Divider()
                 SettingRow(symbol: "folder.fill", color: .cyan, title: "Профили",
                            detail: "~/.config/divanmode/profiles") {
                     Button("Показать") { viewModel.openConfigFolder() }
@@ -586,40 +584,3 @@ struct GeneralPage: View {
     }
 }
 
-/// "Don't sleep with the lid closed": a switch once the pmset rule is installed,
-/// otherwise a one-time setup command to paste into Terminal.
-struct LidModeRow: View {
-    @ObservedObject var viewModel: AppViewModel
-    @State private var copied = false
-
-    static var setupCommand: String {
-        let script = Bundle.main.url(forResource: "allow-lid-mode", withExtension: "sh")?.path
-            ?? "Scripts/allow-lid-mode.sh"
-        return "bash \"\(script)\""
-    }
-
-    var body: some View {
-        SettingRow(symbol: "laptopcomputer", color: .purple, title: "Не спать с закрытой крышкой",
-                   detail: detail) {
-            if viewModel.lidModeAvailable {
-                Toggle("", isOn: Binding(get: { viewModel.lidModeOn }, set: { viewModel.setLidMode($0) }))
-                    .toggleStyle(.switch)
-                    .labelsHidden()
-            } else {
-                Button(copied ? "Скопировано" : "Скопировать команду") {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(Self.setupCommand, forType: .string)
-                    copied = true
-                }
-            }
-        }
-    }
-
-    private var detail: String {
-        if let note = viewModel.lidModeNote { return note }
-        if !viewModel.lidModeAvailable {
-            return "Один раз выполните команду в Терминале — она спросит пароль администратора"
-        }
-        return "Крышка гасит только экран. Само выключится от батареи и при выходе из DivanMode"
-    }
-}

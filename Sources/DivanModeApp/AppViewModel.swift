@@ -30,10 +30,6 @@ final class AppViewModel: ObservableObject {
     @Published var editableProfile: Profile?
     @Published var pauseConfig = PauseConfig()
     @Published var launchAtLogin = false
-    /// Lid mode: keep running with the lid closed (see LidMode).
-    @Published var lidModeAvailable = false
-    @Published var lidModeOn = false
-    @Published var lidModeNote: String?
 
     private var service: JoyMapService?
     private var controllerManager: ControllerManager?
@@ -43,7 +39,6 @@ final class AppViewModel: ObservableObject {
     private var inputDirty = false
     private var pendingLastPressed: String?
     private var applyWorkItem: DispatchWorkItem?
-    private var lidTimer: Timer?
     private static let ownsLidModeKey = "divanModeTurnedOnLidMode"
 
     struct ControllerInfo: Identifiable {
@@ -209,54 +204,22 @@ final class AppViewModel: ObservableObject {
         launchAtLogin = service.status == .enabled
     }
 
-    // MARK: - Lid mode
+    // MARK: - Lid mode (removed)
 
-    func setLidMode(_ on: Bool) {
-        if on && LidMode.isOnBattery() {
-            lidModeNote = "Подключите Mac к зарядке: от батареи режим не включается"
-            return
-        }
-        if LidMode.set(on) {
-            UserDefaults.standard.set(on, forKey: Self.ownsLidModeKey)
-            lidModeNote = nil
-        } else {
-            lidModeNote = "Не получилось. Разрешение для pmset установлено?"
-        }
-        refreshLidMode()
-    }
-
-    /// Normal sleep comes back when DivanMode quits, if DivanMode was the one that disabled it:
-    /// `pmset disablesleep` otherwise survives even a reboot.
+    /// The "don't sleep with the lid closed" switch was removed: on this Mac (an OpenCore
+    /// Legacy Patcher install) keeping the system awake with the lid closed hung WindowServer
+    /// and the watchdog panicked the kernel. If an earlier build left `pmset disablesleep` on,
+    /// put normal sleep back at launch and at quit.
     func restoreSleepIfOwned() {
         guard UserDefaults.standard.bool(forKey: Self.ownsLidModeKey), LidMode.isOn() else { return }
         LidMode.set(false)
         UserDefaults.standard.set(false, forKey: Self.ownsLidModeKey)
     }
 
-    private func refreshLidMode() {
-        let available = LidMode.isAvailable()
-        let on = LidMode.isOn()
-        if available != lidModeAvailable { lidModeAvailable = available }
-        if on != lidModeOn { lidModeOn = on }
-    }
-
     private func startLidModeMonitoring() {
-        refreshLidMode()
+        restoreSleepIfOwned()
         AppDelegate.willTerminate = { [weak self] in
             MainActor.assumeIsolated { self?.restoreSleepIfOwned() }
-        }
-        // Unplugged with lid mode on: a closed Mac would drain the battery and heat up in a bag.
-        lidTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                self.refreshLidMode()
-                if self.lidModeOn, UserDefaults.standard.bool(forKey: Self.ownsLidModeKey), LidMode.isOnBattery() {
-                    LidMode.set(false)
-                    UserDefaults.standard.set(false, forKey: Self.ownsLidModeKey)
-                    self.lidModeNote = "Выключено: Mac отключили от зарядки"
-                    self.refreshLidMode()
-                }
-            }
         }
     }
 
@@ -460,7 +423,6 @@ final class AppViewModel: ObservableObject {
     deinit {
         displayTimer?.invalidate()
         permissionTimer?.invalidate()
-        lidTimer?.invalidate()
     }
 }
 
