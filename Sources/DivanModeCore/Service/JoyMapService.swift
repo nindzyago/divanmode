@@ -13,6 +13,7 @@ public final class JoyMapService {
     private let mappingEngine: MappingEngine
     private let analogHandler: AnalogHandler
     private let pauseMonitor = PauseMonitor()
+    private var napActivity: NSObjectProtocol?
     private let logger = Logger(label: "com.divanmode.service")
 
     private var config: GlobalConfig
@@ -113,6 +114,15 @@ public final class JoyMapService {
         // Start controller monitoring
         controllerManager.startMonitoring()
 
+        // A menu bar app with no window on screen is a prime App Nap candidate: macOS then
+        // stretches its timers and the stick tick that moves the cursor stalls for a while.
+        if napActivity == nil {
+            napActivity = ProcessInfo.processInfo.beginActivity(
+                options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical],
+                reason: "Translating controller input into mouse and keyboard events"
+            )
+        }
+
         status.isRunning = true
         status.focusedApp = focusedAppMonitor.currentApp
         logger.info("DivanMode service started")
@@ -124,6 +134,8 @@ public final class JoyMapService {
         mappingEngine.releaseAllHeldKeys()
         controllerManager.stopMonitoring()
         focusedAppMonitor.stopMonitoring()
+        if let napActivity { ProcessInfo.processInfo.endActivity(napActivity) }
+        napActivity = nil
         status.isRunning = false
         logger.info("DivanMode service stopped")
     }
@@ -169,9 +181,12 @@ public final class JoyMapService {
         )
         logger.info("Controller connected: \(handle.vendorName)")
 
-        // Re-resolve profile with new controller
+        // Re-resolve profile with new controller, or ensure current profile is configured
         if let app = focusedAppMonitor.currentApp,
            let profile = profileResolver.resolve(forApp: app, controller: handle) {
+            activateProfile(profile)
+        } else if let activeName = status.activeProfileName,
+                  let profile = try? profileStore.load(name: activeName) {
             activateProfile(profile)
         }
     }

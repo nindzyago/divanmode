@@ -61,7 +61,13 @@ public final class ActionDispatcher: ActionDispatching {
             }
 
         case .mouseClick(let clickAction):
-            try mouseSimulator.click(button: clickAction.button, down: pressed)
+            if (clickAction.clickCount ?? 1) > 1 {
+                if pressed {
+                    try mouseSimulator.multiClick(button: clickAction.button, count: clickAction.clickCount ?? 2)
+                }
+            } else {
+                try mouseSimulator.click(button: clickAction.button, down: pressed)
+            }
 
         case .mouseMove(let moveAction):
             if pressed {
@@ -91,6 +97,11 @@ public final class ActionDispatcher: ActionDispatching {
                 onLayerToggle?(name)
             }
 
+        case .system(let systemAction):
+            if pressed {
+                SystemActionRunner.perform(systemAction)
+            }
+
         case .none:
             break
         }
@@ -117,6 +128,7 @@ public final class ActionDispatcher: ActionDispatching {
             try keySimulator.modifierChanged(code: code, flags: Self.modifierFlags(for: updatedCounts))
         }
         heldModifierCounts = updatedCounts
+        HeldModifiers.flags = heldModifierFlags
     }
 
     private func executeShell(_ action: ActionConfig.ShellAction) {

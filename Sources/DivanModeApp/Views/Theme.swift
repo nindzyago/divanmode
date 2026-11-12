@@ -202,6 +202,13 @@ enum ControllerNames {
         case "Down Arrow": return "Стрелка ↓"
         case "Left Arrow": return "Стрелка ←"
         case "Right Arrow": return "Стрелка →"
+        case "Delete": return "⌫"
+        case "Forward Delete": return "⌦"
+        case "Command", "Right Command": return "⌘"
+        case "Option", "Right Option": return "⌥"
+        case "Control", "Right Control": return "⌃"
+        case "Shift", "Right Shift": return "⇧"
+        case "Page Up": return "Page Up"
         default: return key
         }
     }
@@ -220,6 +227,8 @@ enum ControllerNames {
         case "Button Options": return "Share"
         case "Button Home": return "PS"
         case "Touchpad Button": return "Тачпад"
+        case "Left Thumbstick Button": return "Нажатие левого стика"
+        case "Right Thumbstick Button": return "Нажатие правого стика"
         case "Direction Pad Up": return "Крестовина вверх"
         case "Direction Pad Down": return "Крестовина вниз"
         case "Direction Pad Left": return "Крестовина влево"

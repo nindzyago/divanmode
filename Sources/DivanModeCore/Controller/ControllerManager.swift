@@ -31,6 +31,10 @@ private enum GamepadInputFanout {
     static func remove(token: UUID) {
         for key in handlers.keys { handlers[key]?[token] = nil }
     }
+
+    static func remove(token: UUID, for gamepad: GCExtendedGamepad) {
+        handlers[ObjectIdentifier(gamepad)]?[token] = nil
+    }
 }
 
 /// Manages game controller lifecycle and input events using Apple's GameController framework.
@@ -109,10 +113,8 @@ public final class ControllerManager: ControllerManaging {
             return
         }
 
-        // Enable background event monitoring after first connection
-        if enableBackgroundMonitoring {
-            GCController.shouldMonitorBackgroundEvents = true
-        }
+        // Enable background event monitoring immediately
+        GCController.shouldMonitorBackgroundEvents = true
 
         let handle = ControllerHandle(controller: controller)
         connectedControllers.append(handle)
@@ -128,6 +130,9 @@ public final class ControllerManager: ControllerManaging {
         }
 
         let handle = connectedControllers.remove(at: index)
+        if let gamepad = controller.extendedGamepad {
+            GamepadInputFanout.remove(token: fanoutToken, for: gamepad)
+        }
         logger.info("Controller disconnected: \(handle.vendorName)")
         onControllerDisconnected?(handle)
     }

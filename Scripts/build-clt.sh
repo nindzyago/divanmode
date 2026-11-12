@@ -5,9 +5,11 @@
 #   Scripts/build-clt.sh            build .build-clt/DivanMode.app
 #   Scripts/build-clt.sh --install  also copy it to /Applications and launch it
 #
-# Signing: set DIVANMODE_SIGN_IDENTITY to a code signing identity (e.g. a self-signed
-# one from Keychain Access) so macOS keeps the Accessibility permission across rebuilds.
-# Without it the app is signed ad hoc and the permission must be granted again each build.
+# Signing: a stable identity keeps the Accessibility permission across rebuilds, because
+# macOS then remembers the certificate rather than the hash of this exact build.
+# DIVANMODE_SIGN_IDENTITY picks one; otherwise the self-signed "JoyMapKit Local Signing"
+# certificate in the login keychain is used when present (it need not be trusted).
+# Without either the app is signed ad hoc and the permission must be granted again each build.
 set -euo pipefail
 
 ROOT=${0:A:h:h}
@@ -38,10 +40,18 @@ APP=$OUT/DivanMode.app
 rm -rf $APP
 mkdir -p $APP/Contents/MacOS $APP/Contents/Resources
 cp $ROOT/Distribution/Info.plist $APP/Contents/
+BUILD_STAMP="$(LC_ALL=en_US.UTF-8 date '+%-d %b %H:%M'), $(git -C $ROOT rev-parse --short HEAD 2>/dev/null || echo local)"
+[[ -n $(git -C $ROOT status --porcelain 2>/dev/null) ]] && BUILD_STAMP+="+"
+/usr/libexec/PlistBuddy -c "Add :DivanModeBuild string $BUILD_STAMP" $APP/Contents/Info.plist
 cp $OUT/DivanMode $APP/Contents/MacOS/DivanMode
 cp $ROOT/Distribution/AppIcon.icns $ROOT/Distribution/Resources/* $ROOT/Scripts/allow-lid-mode.sh $APP/Contents/Resources/
 printf 'APPL????' > $APP/Contents/PkgInfo
-codesign --force --sign "${DIVANMODE_SIGN_IDENTITY:--}" \
+SIGN_IDENTITY=${DIVANMODE_SIGN_IDENTITY:-}
+if [[ -z $SIGN_IDENTITY ]] && security find-identity -p codesigning | grep -q '"JoyMapKit Local Signing"'; then
+    SIGN_IDENTITY="JoyMapKit Local Signing"
+fi
+echo "Signing with: ${SIGN_IDENTITY:-ad hoc}"
+codesign --force --sign "${SIGN_IDENTITY:--}" \
     --entitlements $ROOT/Distribution/Entitlements/DivanMode.entitlements $APP
 codesign --verify --deep --strict $APP
 echo "Built $APP"

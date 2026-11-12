@@ -246,6 +246,11 @@ private struct StickCard: View {
                         }
                         if config.wrappedValue.mode == .scroll {
                             LabeledSlider(title: "Скорость прокрутки", value: scrollSpeed, range: 1...40, step: 1, format: "%.0f")
+                            HStack {
+                                Text("Инвертировать направление")
+                                Spacer()
+                                Toggle("", isOn: invertScroll).toggleStyle(.switch).labelsHidden()
+                            }
                         }
                         LabeledSlider(title: "Мёртвая зона", value: config.deadzone, range: 0...0.5, step: 0.01, format: "%.2f")
                         HStack {
@@ -264,6 +269,13 @@ private struct StickCard: View {
                 }
             }
         }
+    }
+
+    private var invertScroll: Binding<Bool> {
+        Binding(
+            get: { config.wrappedValue.invertScroll ?? false },
+            set: { config.wrappedValue.invertScroll = $0 ? true : nil }
+        )
     }
 
     private var scrollSpeed: Binding<Double> {
@@ -313,100 +325,111 @@ private struct StickPreview: View {
 
 struct ButtonsPage: View {
     @ObservedObject var viewModel: AppViewModel
+    @State private var editing: EditTarget?
 
-    var body: some View {
-        PageHeader(title: "Кнопки", subtitle: "Что делает каждая кнопка в профиле «\(viewModel.editableProfile?.name ?? "—")».")
-        Card(padding: 6) {
-            VStack(spacing: 0) {
-                ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-                    if index > 0 { Divider().padding(.leading, 56) }
-                    HStack(spacing: 14) {
-                        ButtonGlyph(element: row.element)
-                        Text(row.name)
-                        Spacer()
-                        Text(row.action)
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 9)
-                }
-            }
-        }
-        Text("Переназначить кнопки можно в редакторе профилей: меню DivanMode → «Редактор профилей».")
-            .font(.caption)
-            .foregroundStyle(.secondary)
-    }
+    private struct EditTarget: Identifiable { let id: String }
 
-    private struct Row { let element: String; let name: String; let action: String }
-
-    /// Button bindings followed by the triggers, which a profile stores separately.
-    private var rows: [Row] {
-        guard let profile = viewModel.editableProfile else { return [] }
-        var rows = profile.bindings.map {
-            Row(element: inputElement($0.input), name: inputName($0.input), action: actionText($0.action))
-        }
-        for trigger in ["Left Trigger", "Right Trigger"] {
-            guard let config = profile.triggers[trigger], config.mode != .disabled, let action = config.action else { continue }
-            rows.append(Row(element: trigger, name: ControllerNames.name(for: trigger), action: actionText(action)))
-        }
-        return rows
-    }
-
-    private func inputElement(_ input: InputSpec) -> String {
-        switch input {
-        case .single(let element): return element
-        case .chord(let elements), .sequence(let elements, _): return elements.first ?? ""
-        }
-    }
-
-    private struct ShortcutKey: Hashable { let code: UInt16; let modifiers: Set<String> }
-
-    /// Shortcuts the couch profile relies on, described by what they do.
-    private static let knownShortcuts: [ShortcutKey: String] = [
-        ShortcutKey(code: 48, modifiers: []): "Следующая зона (Tab)",
-        ShortcutKey(code: 48, modifiers: ["shift"]): "Предыдущая зона (⇧Tab)",
-        ShortcutKey(code: 123, modifiers: ["control"]): "Рабочий стол слева (⌃←)",
-        ShortcutKey(code: 124, modifiers: ["control"]): "Рабочий стол справа (⌃→)",
+    /// Every button the profile can remap, in the order they sit on a DualShock.
+    /// PS is left out: holding it opens the macOS app switcher.
+    private static let elements = [
+        "Button A", "Button B", "Button X", "Button Y",
+        "Left Shoulder", "Right Shoulder", "Left Trigger", "Right Trigger",
+        "Direction Pad Up", "Direction Pad Down", "Direction Pad Left", "Direction Pad Right",
+        "Left Thumbstick Button", "Right Thumbstick Button",
+        "Button Menu", "Button Options", "Touchpad Button",
     ]
 
-    private func inputName(_ input: InputSpec) -> String {
+    var body: some View {
+        PageHeader(title: "Кнопки", subtitle: "Нажмите на кнопку, чтобы назначить клавишу, клик или жест. Профиль «\(viewModel.editableProfile?.name ?? "—")».")
+        if viewModel.editableProfile == nil {
+            Card { Text("Профиль не найден в ~/.config/divanmode/profiles").foregroundStyle(.secondary) }
+        } else {
+            Card(padding: 6) {
+                VStack(spacing: 0) {
+                    ForEach(Array(Self.elements.enumerated()), id: \.element) { index, element in
+                        if index > 0 { Divider().padding(.leading, 56) }
+                        ButtonRow(element: element, action: viewModel.action(for: element), pressed: (viewModel.live.states[element] ?? 0) > 0.5) {
+                            editing = EditTarget(id: element)
+                        }
+                    }
+                }
+            }
+            if !combos.isEmpty {
+                Text("Комбинации").font(.headline).padding(.top, 4)
+                Card(padding: 6) {
+                    VStack(spacing: 0) {
+                        ForEach(Array(combos.enumerated()), id: \.offset) { index, binding in
+                            if index > 0 { Divider().padding(.leading, 12) }
+                            HStack {
+                                Text(comboName(binding.input))
+                                Spacer()
+                                Text(ActionText.describe(binding.action)).foregroundStyle(.secondary)
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 9)
+                        }
+                    }
+                }
+            }
+            Text("Изменения применяются сразу. PS зарезервирована: удержание открывает переключатель приложений macOS.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        Color.clear.frame(height: 0)
+            .sheet(item: $editing) { target in
+                ActionPickerSheet(element: target.id, initial: viewModel.action(for: target.id)) { action in
+                    viewModel.setAction(action, for: target.id)
+                }
+            }
+    }
+
+    /// Chords, sequences and layer bindings are shown but edited in the profile editor.
+    private var combos: [BindingConfig] {
+        (viewModel.editableProfile?.bindings ?? []).filter { binding in
+            if case .single = binding.input, binding.layer == nil { return false }
+            return true
+        }
+    }
+
+    private func comboName(_ input: InputSpec) -> String {
         switch input {
         case .single(let element): return ControllerNames.name(for: element)
         case .chord(let elements): return elements.map(ControllerNames.name(for:)).joined(separator: " + ")
         case .sequence(let elements, _): return elements.map(ControllerNames.name(for:)).joined(separator: " → ")
         }
     }
+}
 
-    private func actionText(_ action: ActionConfig) -> String {
-        switch action {
-        case .keyPress(let key):
-            if let known = Self.knownShortcuts[ShortcutKey(code: key.keyCode, modifiers: Set(key.modifiers.map(\.rawValue)))] {
-                return known
+/// One clickable button row; highlights while that button is held on the controller.
+private struct ButtonRow: View {
+    let element: String
+    let action: ActionConfig?
+    let pressed: Bool
+    let onTap: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: onTap) {
+            HStack(spacing: 14) {
+                ButtonGlyph(element: element)
+                Text(ControllerNames.name(for: element))
+                Spacer()
+                Text(ActionText.describe(action))
+                    .foregroundStyle(action == nil ? .tertiary : .secondary)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
             }
-            let mods = key.modifiers.map { modifier -> String in
-                switch modifier {
-                case .command: return "⌘"
-                case .option: return "⌥"
-                case .control: return "⌃"
-                case .shift: return "⇧"
-                case .fn: return "fn "
-                }
-            }.joined()
-            return mods + (key.key.map(ControllerNames.keyName) ?? "Клавиша \(key.keyCode)")
-        case .mouseClick(let click):
-            switch click.button {
-            case .left: return "Левый клик"
-            case .right: return "Правый клик"
-            case .middle: return "Средний клик"
-            }
-        case .mouseMove: return "Движение мыши"
-        case .scroll: return "Прокрутка"
-        case .macro(let macro): return "Макрос \(macro.name ?? "")"
-        case .shell: return "Команда"
-        case .profileSwitch(let name): return "Профиль «\(name)»"
-        case .layerToggle(let name): return "Слой «\(name)»"
-        case .none: return "—"
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .contentShape(Rectangle())
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(pressed ? Color.accentColor.opacity(0.12) : Color.primary.opacity(hovering ? 0.05 : 0))
+            )
         }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
     }
 }
 
@@ -571,7 +594,7 @@ struct GeneralPage: View {
             HStack(spacing: 14) {
                 IconTile(symbol: "sofa.fill", color: Theme.brand, size: 40)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("DivanMode \(DivanModeVersion.current)").font(.headline)
+                    Text("DivanMode \(DivanModeVersion.display)").font(.headline)
                     Text("Основан на JoyMapKit — спасибо Orkun Manap и участникам проекта.")
                         .font(.callout)
                         .foregroundStyle(.secondary)

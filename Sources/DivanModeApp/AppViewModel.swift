@@ -224,6 +224,8 @@ final class AppViewModel: ObservableObject {
     }
 
     func openAccessibilitySettings() {
+        _ = PermissionChecker.checkAccessibility(prompt: true)
+        recheckAccessibility()
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
             NSWorkspace.shared.open(url)
         }
@@ -258,6 +260,46 @@ final class AppViewModel: ObservableObject {
 
     func setPauseConfig(_ config: PauseConfig) {
         pauseConfig = config
+        scheduleApply()
+    }
+
+    // MARK: - Button assignments
+
+    /// Triggers live in `profile.triggers`, every other button in `profile.bindings`.
+    static let triggerElements: Set<String> = ["Left Trigger", "Right Trigger"]
+
+    /// What a controller button does in the edited profile (base layer only).
+    func action(for element: String) -> ActionConfig? {
+        guard let profile = editableProfile else { return nil }
+        if Self.triggerElements.contains(element) {
+            guard let trigger = profile.triggers[element], trigger.mode == .digital else { return nil }
+            return trigger.action
+        }
+        return profile.bindings.first { $0.layer == nil && $0.input == .single(element) }?.action
+    }
+
+    /// Assign an action to a button; nil removes the assignment.
+    func setAction(_ action: ActionConfig?, for element: String) {
+        guard var profile = editableProfile else { return }
+        if Self.triggerElements.contains(element) {
+            if let action {
+                var trigger = profile.triggers[element] ?? TriggerConfig(mode: .digital, threshold: 0.5)
+                trigger.mode = .digital
+                trigger.action = action
+                profile.triggers[element] = trigger
+            } else {
+                profile.triggers[element] = TriggerConfig(mode: .disabled)
+            }
+        } else {
+            let index = profile.bindings.firstIndex { $0.layer == nil && $0.input == .single(element) }
+            switch (action, index) {
+            case let (action?, index?): profile.bindings[index].action = action
+            case let (action?, nil): profile.bindings.append(BindingConfig(input: .single(element), action: action))
+            case let (nil, index?): profile.bindings.remove(at: index)
+            case (nil, nil): break
+            }
+        }
+        editableProfile = profile
         scheduleApply()
     }
 
@@ -319,6 +361,8 @@ final class AppViewModel: ObservableObject {
                 BindingConfig(input: .single("Button B"), action: .keyPress(.init(keyCode: 53, key: "Escape"))),
                 BindingConfig(input: .single("Button X"), action: .keyPress(.init(keyCode: 49, key: "Space"))),
                 BindingConfig(input: .single("Button Y"), action: .keyPress(.init(keyCode: 48, key: "Tab"))),
+                BindingConfig(input: .single("Left Shoulder"), action: .keyPress(.init(keyCode: 48, modifiers: [.shift], key: "Tab"))),
+                BindingConfig(input: .single("Right Shoulder"), action: .keyPress(.init(keyCode: 48, key: "Tab"))),
                 BindingConfig(input: .single("Direction Pad Up"), action: .keyPress(.init(keyCode: 126, key: "Up Arrow"))),
                 BindingConfig(input: .single("Direction Pad Down"), action: .keyPress(.init(keyCode: 125, key: "Down Arrow"))),
                 BindingConfig(input: .single("Direction Pad Left"), action: .keyPress(.init(keyCode: 123, key: "Left Arrow"))),
@@ -329,8 +373,9 @@ final class AppViewModel: ObservableObject {
                 "Right Thumbstick": StickConfig(mode: .mouse, deadzone: 0.10, responseCurve: ResponseCurveConfig(type: .quadratic), sensitivity: 1.5),
             ],
             triggers: [
-                "Left Trigger": TriggerConfig(mode: .digital, action: .mouseClick(.init(button: .right))),
-                "Right Trigger": TriggerConfig(mode: .digital, action: .mouseClick(.init(button: .left))),
+                // Ctrl-Left/Right: the system "Move left/right a space" shortcuts
+                "Left Trigger": TriggerConfig(mode: .digital, threshold: 0.5, action: .keyPress(.init(keyCode: 123, modifiers: [.control], key: "Left Arrow"))),
+                "Right Trigger": TriggerConfig(mode: .digital, threshold: 0.5, action: .keyPress(.init(keyCode: 124, modifiers: [.control], key: "Right Arrow"))),
             ]
         )
         try? store.save(defaultProfile)

@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import GameController
 import DivanModeCore
 
 /// DivanMode lives in the menu bar and the Dock. Windows open only when asked for, never at launch.
@@ -16,6 +17,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillFinishLaunching(_ notification: Notification) {
+        // Enable GameController background event monitoring immediately at process launch
+        GCController.shouldMonitorBackgroundEvents = true
         // Don't let macOS reopen the settings window on login (window restoration).
         UserDefaults.standard.set(false, forKey: "NSQuitAlwaysKeepsWindows")
     }
@@ -41,6 +44,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         return true
+    }
+
+    /// Right-click on the Dock icon.
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        let menu = NSMenu()
+        let item = NSMenuItem(title: "Открыть настройки", action: #selector(openSettingsFromMenu), keyEquivalent: "")
+        item.target = self
+        menu.addItem(item)
+        return menu
+    }
+
+    @objc private func openSettingsFromMenu() {
+        NSApp.activate(ignoringOtherApps: true)
+        Self.openSettings?()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -126,8 +143,29 @@ private struct SettingsCommands: Commands {
         // hidden on a crowded menu bar), so hand `openWindow` to the delegate from here.
         let _ = AppDelegate.registerOpenSettings { openWindow(id: "settings") }
         CommandGroup(replacing: .appSettings) {
-            Button("Настройки…") { openWindow(id: "settings") }
+            Button("Настройки…") { open("settings") }
                 .keyboardShortcut(",")
         }
+        // On a 1024-point menu bar the app's own menus cover the sofa icon, so the way back
+        // to the windows has to be visible right in File, Window and Help as well.
+        CommandGroup(replacing: .newItem) {
+            Button("Открыть настройки") { open("settings") }
+                .keyboardShortcut("n")
+            Button("Редактор профилей") { open("profile-editor") }
+        }
+        CommandGroup(before: .windowList) {
+            Button("Настройки DivanMode") { open("settings") }
+            Button("Редактор профилей") { open("profile-editor") }
+            Divider()
+        }
+        CommandGroup(replacing: .help) {
+            Button("Открыть настройки DivanMode") { open("settings") }
+            Button("О DivanMode") { open("about") }
+        }
+    }
+
+    private func open(_ id: String) {
+        NSApp.activate(ignoringOtherApps: true)
+        openWindow(id: id)
     }
 }

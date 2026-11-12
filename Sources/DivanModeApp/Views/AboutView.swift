@@ -46,7 +46,7 @@ struct AboutView: View {
                 .font(.title.bold())
                 .padding(.top, 4)
 
-            Text("v\(DivanModeVersion.current)")
+            Text("v\(DivanModeVersion.display)")
                 .font(.caption.monospaced())
                 .foregroundStyle(.secondary)
                 .padding(.top, 2)

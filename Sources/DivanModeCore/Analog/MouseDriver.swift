@@ -9,6 +9,7 @@ public final class MouseDriver {
     private var currentX: Double = 0
     private var currentY: Double = 0
     private var tickInterval: Double = 1.0 / 120.0
+    private var lastTick: CFAbsoluteTime = 0
     private let mouseSimulator: MouseSimulating
     private let logger = Logger(label: "com.divanmode.mouse")
 
@@ -29,10 +30,18 @@ public final class MouseDriver {
 
     /// Advance one frame of mouse movement. Called by AnalogHandler's unified tick timer.
     public func tick() {
+        let now = CFAbsoluteTimeGetCurrent()
+        defer { lastTick = now }
         guard abs(currentX) > 0.001 || abs(currentY) > 0.001 else { return }
 
-        let dx = currentX * maxSpeed * sensitivity * tickInterval
-        let dy = -currentY * maxSpeed * sensitivity * tickInterval  // Invert Y for screen coords
+        // Move by the time that really passed: a tick delayed by a busy main thread then
+        // covers the missed distance instead of making the cursor crawl. Capped so a long
+        // stall doesn't end in a jump.
+        let elapsed = now - lastTick
+        let dt = (lastTick > 0 && elapsed > 0) ? min(elapsed, 0.05) : tickInterval
+
+        let dx = currentX * maxSpeed * sensitivity * dt
+        let dy = -currentY * maxSpeed * sensitivity * dt  // Invert Y for screen coords
 
         do { try mouseSimulator.moveMouse(dx: dx, dy: dy) }
         catch { logger.error("Mouse move failed: \(error)") }

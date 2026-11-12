@@ -33,7 +33,7 @@ struct MenuBarView: View {
             Divider()
 
             HStack {
-                Text("DivanMode \(DivanModeVersion.current)")
+                Text("DivanMode \(DivanModeVersion.display)")
                     .font(.caption)
                     .foregroundStyle(.tertiary)
                 Spacer()

@@ -197,6 +197,7 @@ public final class AnalogHandler {
             let timer = Timer(timeInterval: tickInterval, repeats: true) { [weak self] _ in
                 self?.tick()
             }
+            timer.tolerance = 0
             RunLoop.main.add(timer, forMode: .common)
             tickTimer = timer
         }
@@ -213,7 +214,8 @@ public final class AnalogHandler {
 
             case .scroll:
                 guard abs(processed.x) > 0.001 || abs(processed.y) > 0.001 else { continue }
-                let speed = stickState.config.scrollSpeed ?? 5.0
+                let direction = stickState.config.invertScroll == true ? -1.0 : 1.0
+                let speed = (stickState.config.scrollSpeed ?? 5.0) * direction
                 let dx = processed.x * speed
                 let dy = -processed.y * speed  // Invert Y for natural scroll direction
                 do { try mouseSimulator.scroll(dx: dx, dy: dy) }
