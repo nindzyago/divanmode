@@ -31,7 +31,16 @@ final class AppViewModel: ObservableObject {
     @Published var pauseConfig = PauseConfig()
     @Published var launchAtLogin = false
 
-    private var service: JoyMapService?
+    private var service: JoyMapService? {
+        didSet {
+            // Each new service gets the panel; the old one closed its keyboard when it stopped.
+            service?.onKeyboardChange = { [weak self] keyboard in
+                self?.keyboardPanel.update(keyboard)
+            }
+            if service == nil { keyboardPanel.update(nil) }
+        }
+    }
+    private let keyboardPanel = KeyboardPanelController()
     private var controllerManager: ControllerManager?
     private var permissionTimer: Timer?
     private var displayTimer: Timer?

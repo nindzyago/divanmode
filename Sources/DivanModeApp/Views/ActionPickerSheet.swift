@@ -326,6 +326,8 @@ enum ActionPresets {
                    action: key(12, "Q", [.control, .command])),
             Preset(symbol: "mic", title: "Диктовка", detail: "Вкл. в Настройках → Клавиатура",
                    action: .system(.dictation)),
+            Preset(symbol: "keyboard", title: "Экранная клавиатура", detail: "Печатать геймпадом",
+                   action: .system(.onScreenKeyboard)),
             Preset(symbol: "display", title: "Погасить экран", detail: "Мак продолжает работать",
                    action: .system(.sleepDisplay)),
             Preset(symbol: "xmark.octagon", title: "Завершить принудительно", detail: "⌥⌘Esc",
