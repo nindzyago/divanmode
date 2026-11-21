@@ -8,7 +8,7 @@
 > Bench: none
 > Tokens: none
 > Accepted below AA: none
-> Human touches: 3 (уровень участия, ответы на странице, D4 в чате) · As built: not yet
+> Human touches: 3 (уровень участия, ответы на странице, D4 в чате) · As built: 2026-11-21, коммиты b9e3eae…944c335, живьём проверено владельцем; D1 изменён владельцем на долгое нажатие тачпада (K18)
 > Playbook: `<CraftSpec>/playbooks/design.md`. Section order is fixed; write "none" if empty.
 
 ## 1. What changes for users
