@@ -189,13 +189,12 @@ public final class MappingEngine {
         }
     }
 
-    /// Turn off layers that are on because their activator is held. Used when something else
-    /// takes the controller (the on-screen keyboard) and the activator's release will not
-    /// come here.
-    public func releaseHeldLayers() {
+    /// Turn off the layers held on by these activator buttons, whose release went elsewhere
+    /// (to the on-screen keyboard). Layers switched on by a layer-toggle action stay on.
+    public func releaseHeldLayers(activatedBy elements: Set<String>) {
         guard let profile = activeProfile else { return }
         for layer in profile.layers {
-            if case .single = layer.activator {
+            if case .single(let activator) = layer.activator, elements.contains(activator) {
                 layerManager.deactivate(layer.name)
             }
         }

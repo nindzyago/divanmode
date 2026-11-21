@@ -446,6 +446,46 @@ final class KeyboardInputRouterTests: XCTestCase {
         XCTAssertFalse(keys.events.contains(.press(7, 0)))
     }
 
+    /// A layer switched on by a layer-toggle action is not held by anyone: it stays on.
+    func testToggledLayerSurvivesTheKeyboard() {
+        let dispatcher = ActionDispatcher(keySimulator: keys, mouseSimulator: mouse)
+        let engine = MappingEngine(actionDispatcher: dispatcher)
+        engine.setProfile(Profile(
+            name: "toggled",
+            bindings: [
+                BindingConfig(input: .single("Button A"), action: .mouseClick(.init(button: .left))),
+                BindingConfig(input: .single("Button Y"), action: .layerToggle("fn")),
+                BindingConfig(input: .single("Right Thumbstick Button"), action: .system(.onScreenKeyboard)),
+            ],
+            layers: [LayerConfig(name: "fn", activator: .single("Left Shoulder"), bindings: [
+                BindingConfig(input: .single("Button A"), action: .keyPress(.init(keyCode: 7, key: "X"))),
+            ])]
+        ))
+        router = KeyboardInputRouter(keyboard: OnScreenKeyboardController(output: output), mappingEngine: engine, analogHandler: nil)
+        dispatcher.onKeyboardToggle = { [weak router] in router?.requestToggle() }
+
+        send("Button Y", 1); send("Button Y", 0)
+        send("Right Thumbstick Button", 1)
+        settle()
+        send("Right Thumbstick Button", 0)
+        send("Button B", 1); send("Button B", 0)
+        XCTAssertFalse(router.isKeyboardOpen)
+        send("Button A", 1)
+        XCTAssertTrue(keys.events.contains(.press(7, 0)))
+        XCTAssertEqual(mouse.events.count, 0)
+    }
+
+    /// A finger resting lightly on L2 does not count as a second held button.
+    func testLightTriggerTouchDoesNotHideTheOpener() {
+        send("Left Trigger", 0.15)
+        send("Right Thumbstick Button", 1)
+        settle()
+        XCTAssertTrue(router.isKeyboardOpen)
+        send("Right Thumbstick Button", 0)
+        send("Right Thumbstick Button", 1)
+        XCTAssertFalse(router.isKeyboardOpen)
+    }
+
     /// R3 and Home in the same pass: the pause wins, the keyboard does not open.
     func testPauseCancelsAWaitingToggle() {
         send("Right Thumbstick Button", 1)
@@ -517,7 +557,14 @@ final class KeyboardKeyCodesTests: XCTestCase {
 
     func testCharactersWithoutAKeyStillType() {
         XCTAssertNil(KeyboardKeyCodes.physicalKey(for: "₽"))
-        XCTAssertNil(KeyboardKeyCodes.physicalKey(for: "?"))
+    }
+
+    func testShiftedPunctuationUsesItsUSKey() {
+        XCTAssertEqual(KeyboardKeyCodes.physicalKey(for: "?")?.code, 44)
+        XCTAssertEqual(KeyboardKeyCodes.physicalKey(for: "?")?.shift, true)
+        XCTAssertEqual(KeyboardKeyCodes.physicalKey(for: "!")?.code, 18)
+        XCTAssertEqual(KeyboardKeyCodes.physicalKey(for: "\"")?.code, 39)
+        XCTAssertEqual(KeyboardKeyCodes.physicalKey(for: "|")?.code, 42)
     }
 
     func testEveryGridCharacterIsHandled() {
@@ -525,7 +572,7 @@ final class KeyboardKeyCodesTests: XCTestCase {
             for symbols in [false, true] {
                 for row in KeyboardLayouts.rows(language: language, symbols: symbols) {
                     for cell in row {
-                        if case .character(let text) = cell.key, !symbols, text != "?" {
+                        if case .character(let text) = cell.key, text != "₽" {
                             XCTAssertNotNil(KeyboardKeyCodes.physicalKey(for: Character(text)), text)
                         }
                     }

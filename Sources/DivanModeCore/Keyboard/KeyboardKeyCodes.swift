@@ -11,6 +11,12 @@ public enum KeyboardKeyCodes {
         "'": 39, "k": 40, ";": 41, "\\": 42, ",": 43, "/": 44, "n": 45, "m": 46, ".": 47,
         "`": 50,
     ]
+    /// Characters typed with Shift on a US keyboard, and their unshifted key.
+    private static let shifted: [Character: Character] = [
+        "!": "1", "@": "2", "#": "3", "$": "4", "%": "5", "^": "6", "&": "7", "*": "8",
+        "(": "9", ")": "0", "_": "-", "+": "=", "{": "[", "}": "]", "|": "\\", ":": ";",
+        "\"": "'", "<": ",", ">": ".", "?": "/", "~": "`",
+    ]
     private static let russianRows = Array("йцукенгшщзхъфывапролджэячсмитьбюё")
     private static let latinRows = Array("qwertyuiop[]asdfghjkl;'zxcvbnm,.`")
 
@@ -20,6 +26,7 @@ public enum KeyboardKeyCodes {
         let lower = Character(character.lowercased())
         let shift = character != lower && character.isLetter
         if let code = latin[lower] { return (code, shift) }
+        if let base = shifted[character], let code = latin[base] { return (code, true) }
         if let index = russianRows.firstIndex(of: lower), let code = latin[latinRows[index]] {
             return (code, shift)
         }

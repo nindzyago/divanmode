@@ -16,6 +16,9 @@ public final class KeyboardInputRouter {
     private var held: Set<String> = []
     /// A toggle is waiting for the next pass of the main queue; a pause or stop cancels it.
     private var pendingToggle = false
+    /// Buttons held when the keyboard opened: layer activators among them were let go while
+    /// typing (or still are), and the engine never saw it.
+    private var heldAtOpen: Set<String> = []
 
     public init(keyboard: OnScreenKeyboardController, mappingEngine: MappingEngine, analogHandler: AnalogHandler?) {
         self.keyboard = keyboard
@@ -28,7 +31,7 @@ public final class KeyboardInputRouter {
 
     public func handleInput(elementName: String, value: Float, from controller: ControllerHandle) {
         if Self.isPhysicalButton(elementName) {
-            if value > 0.1 {
+            if Self.isDown(elementName, value, wasDown: held.contains(elementName)) {
                 held.insert(elementName)
             } else {
                 held.remove(elementName)
@@ -58,6 +61,7 @@ public final class KeyboardInputRouter {
             closeKeyboard()
         } else {
             releaseMappings()
+            heldAtOpen = held
             keyboard.open(opener: held.count == 1 ? held.first : nil, held: held)
         }
     }
@@ -76,8 +80,17 @@ public final class KeyboardInputRouter {
     private func releaseMappings() {
         analogHandler?.releaseAllHeldInputs()
         mappingEngine.releaseAllHeldKeys()
-        // A layer's activator released while typing never reaches the engine.
-        mappingEngine.releaseHeldLayers()
+        // A layer activator let go while typing: its release never reached the engine.
+        // One still held hands its release to the engine as usual.
+        mappingEngine.releaseHeldLayers(activatedBy: heldAtOpen.subtracting(held))
+        heldAtOpen = []
+    }
+
+    /// A light touch on L2/R2 is not a press: triggers count from the middle, with the same
+    /// 0.5 / 0.3 hysteresis the keyboard uses.
+    static func isDown(_ element: String, _ value: Float, wasDown: Bool) -> Bool {
+        guard element.hasSuffix("Trigger") else { return value > 0.1 }
+        return value > (wasDown ? OnScreenKeyboardController.triggerRelease : OnScreenKeyboardController.triggerPress)
     }
 
     /// Sticks and touchpad surfaces are also reported as Up/Down/Left/Right "buttons";
