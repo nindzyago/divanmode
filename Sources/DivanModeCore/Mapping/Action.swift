@@ -19,6 +19,8 @@ public enum ActionConfig: Codable, Equatable {
         case missionControl, appWindows, showDesktop, launchpad
         case volumeUp, volumeDown, mute, playPause, nextTrack, previousTrack
         case brightnessUp, brightnessDown, sleepDisplay, dictation
+        /// DivanMode's own keyboard on screen; `ActionDispatcher.onKeyboardToggle` opens and closes it.
+        case onScreenKeyboard
     }
 
     public struct KeyPressAction: Codable, Equatable {

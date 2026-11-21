@@ -12,6 +12,7 @@ public final class JoyMapService {
     private let profileResolver: ProfileResolver
     private let mappingEngine: MappingEngine
     private let analogHandler: AnalogHandler
+    private let keyboardRouter: KeyboardInputRouter
     private let pauseMonitor = PauseMonitor()
     private var napActivity: NSObjectProtocol?
     private let logger = Logger(label: "com.divanmode.service")
@@ -43,6 +44,20 @@ public final class JoyMapService {
 
         self.config = try configManager.load()
         self.status = ServiceStatus()
+        self.keyboardRouter = KeyboardInputRouter(
+            keyboard: OnScreenKeyboardController(
+                output: keySimulator,
+                language: config.keyboard?.lastLayout ?? .russian
+            ),
+            mappingEngine: mappingEngine,
+            analogHandler: analogHandler
+        )
+        actionDispatcher.onKeyboardToggle = { [weak self] in
+            self?.keyboardRouter.requestToggle()
+        }
+        keyboardRouter.keyboard.onLanguageChanged = { [weak self] language in
+            self?.rememberKeyboardLanguage(language)
+        }
         self.mappingEngine.onProfileSwitchRequested = { [weak self] name in
             self?.switchToProfile(named: name, source: "binding")
         }
@@ -93,7 +108,7 @@ public final class JoyMapService {
                 self.pauseMonitor.setHomeButtonHeld(value > 0.5)
             }
             guard self.status.pauseReason == nil else { return }
-            self.mappingEngine.handleInput(elementName: elementName, value: value, from: handle)
+            self.keyboardRouter.handleInput(elementName: elementName, value: value, from: handle)
         }
 
         // Stand aside while macOS navigates with the controller itself
@@ -129,6 +144,7 @@ public final class JoyMapService {
     }
 
     public func stop() {
+        keyboardRouter.closeKeyboard()
         pauseMonitor.stop()
         analogHandler.stop()
         mappingEngine.releaseAllHeldKeys()
@@ -138,6 +154,25 @@ public final class JoyMapService {
         napActivity = nil
         status.isRunning = false
         logger.info("DivanMode service stopped")
+    }
+
+    // MARK: - On-screen keyboard
+
+    /// What the keyboard panel should show; nil when it is closed. Main thread.
+    public var onKeyboardChange: ((OnScreenKeyboard?) -> Void)? {
+        get { keyboardRouter.keyboard.onChange }
+        set { keyboardRouter.keyboard.onChange = newValue }
+    }
+
+    public var isKeyboardOpen: Bool { keyboardRouter.isKeyboardOpen }
+
+    private func rememberKeyboardLanguage(_ language: KeyboardLanguage) {
+        config.keyboard = KeyboardConfig(lastLayout: language)
+        do {
+            try configManager.save(config)
+        } catch {
+            logger.error("Failed to remember keyboard language: \(error)")
+        }
     }
 
     // MARK: - Profile Activation
@@ -195,6 +230,7 @@ public final class JoyMapService {
         if let index = status.connectedControllers.firstIndex(where: { $0.id == handle.id }) {
             status.connectedControllers.remove(at: index)
         }
+        keyboardRouter.closeKeyboard()
         analogHandler.releaseAllHeldInputs()
         mappingEngine.releaseAllHeldKeys()
         logger.info("Controller disconnected: \(handle.vendorName)")
@@ -203,6 +239,7 @@ public final class JoyMapService {
     private func onPauseChanged(_ reason: PauseMonitor.Reason?) {
         status.pauseReason = reason?.description
         if reason != nil {
+            keyboardRouter.closeKeyboard()
             analogHandler.releaseAllHeldInputs()
             mappingEngine.releaseAllHeldKeys()
         }

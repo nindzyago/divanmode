@@ -17,6 +17,7 @@ public enum SystemActionRunner {
         case .launchpad: run("/usr/bin/open", ["-a", "Launchpad"])
         case .sleepDisplay: run("/usr/bin/pmset", ["displaysleepnow"])
         case .dictation: startDictation()
+        case .onScreenKeyboard: break // handled by ActionDispatcher.onKeyboardToggle
         // Media keys from IOKit's ev_keymap.h (NX_KEYTYPE_*).
         case .volumeUp: mediaKey(0)
         case .volumeDown: mediaKey(1)

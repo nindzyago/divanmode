@@ -8,6 +8,8 @@ public struct GlobalConfig: Codable, Equatable {
     public var mouse: MouseConfig
     public var profiles: ProfilesConfig
     public var pause: PauseConfig?
+    /// On-screen keyboard; absent in older config files.
+    public var keyboard: KeyboardConfig?
 
     public init() {
         self.version = 1
@@ -16,6 +18,15 @@ public struct GlobalConfig: Codable, Equatable {
         self.mouse = MouseConfig()
         self.profiles = ProfilesConfig()
         self.pause = PauseConfig()
+    }
+}
+
+/// Remembered between launches by the on-screen keyboard.
+public struct KeyboardConfig: Codable, Equatable {
+    public var lastLayout: KeyboardLanguage?
+
+    public init(lastLayout: KeyboardLanguage? = nil) {
+        self.lastLayout = lastLayout
     }
 }
 

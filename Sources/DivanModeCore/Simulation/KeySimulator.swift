@@ -72,6 +72,24 @@ public final class KeySimulator: KeySimulating {
     }
 }
 
+extension KeySimulator: KeyboardOutput {
+    /// Types each character as itself, whatever layout macOS has selected: the key events
+    /// carry the text, so Russian letters come out right with an English layout and back.
+    public func typeText(_ text: String) throws {
+        for character in text {
+            let units = Array(String(character).utf16)
+            for down in [true, false] {
+                guard let event = CGEvent(keyboardEventSource: eventSource, virtualKey: 0, keyDown: down) else {
+                    throw SimulationError.eventCreationFailed
+                }
+                event.flags = []
+                event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
+                event.post(tap: .cghidEventTap)
+            }
+        }
+    }
+}
+
 /// Simulates mouse events using CGEvent.
 public protocol MouseSimulating {
     func moveMouse(dx: Double, dy: Double) throws

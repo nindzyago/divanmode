@@ -41,6 +41,9 @@ public final class ActionDispatcher: ActionDispatching {
     /// Called when a layer toggle action is dispatched.
     public var onLayerToggle: ((_ layerName: String) -> Void)?
 
+    /// Called when the on-screen keyboard action is pressed.
+    public var onKeyboardToggle: (() -> Void)?
+
     public init(keySimulator: KeySimulating, mouseSimulator: MouseSimulating) {
         self.keySimulator = keySimulator
         self.mouseSimulator = mouseSimulator
@@ -95,6 +98,11 @@ public final class ActionDispatcher: ActionDispatching {
         case .layerToggle(let name):
             if pressed {
                 onLayerToggle?(name)
+            }
+
+        case .system(.onScreenKeyboard):
+            if pressed {
+                onKeyboardToggle?()
             }
 
         case .system(let systemAction):
