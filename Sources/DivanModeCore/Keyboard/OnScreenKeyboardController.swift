@@ -17,6 +17,9 @@ public final class OnScreenKeyboardController {
     public static let repeatInterval: TimeInterval = 0.09
     /// How far the left stick must lean to move the highlight.
     public static let stickThreshold: Float = 0.5
+    /// L2/R2 count as pressed above `triggerPress` and as released below `triggerRelease`.
+    public static let triggerPress: Float = 0.5
+    public static let triggerRelease: Float = 0.3
 
     public private(set) var keyboard: OnScreenKeyboard
     public private(set) var isOpen = false
@@ -55,6 +58,8 @@ public final class OnScreenKeyboardController {
         isOpen = true
         self.opener = opener
         self.held = held
+        // Nothing typed last time shows again (it may have been a password).
+        keyboard.startOver()
         stick = (0, 0)
         stickDirection = nil
         logger.info("On-screen keyboard opened")
@@ -89,9 +94,14 @@ public final class OnScreenKeyboardController {
             break
         }
 
-        // Triggers are analog: a press is crossing the middle.
-        let threshold: Float = elementName.hasSuffix("Trigger") ? 0.5 : 0.1
-        let down = value > threshold
+        // Triggers are analog: a press crosses the middle, and only coming back below
+        // `triggerRelease` ends it, so a squeeze hovering near the middle sends one Return.
+        let down: Bool
+        if elementName.hasSuffix("Trigger") {
+            down = value > (held.contains(elementName) ? Self.triggerRelease : Self.triggerPress)
+        } else {
+            down = value > 0.1
+        }
         if !down {
             held.remove(elementName)
             if repeating?.element == elementName { stopRepeat() }

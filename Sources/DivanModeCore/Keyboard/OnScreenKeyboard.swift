@@ -111,6 +111,14 @@ public struct OnScreenKeyboard: Equatable {
         return .enter
     }
 
+    /// A fresh start when the keyboard opens: empty echo, no Shift, letters. The language
+    /// and the highlighted key stay.
+    public mutating func startOver() {
+        echo = ""
+        shift = false
+        if symbols { toggleSymbols() }
+    }
+
     public mutating func toggleShift() {
         shift.toggle()
     }

@@ -189,6 +189,18 @@ public final class MappingEngine {
         }
     }
 
+    /// Turn off layers that are on because their activator is held. Used when something else
+    /// takes the controller (the on-screen keyboard) and the activator's release will not
+    /// come here.
+    public func releaseHeldLayers() {
+        guard let profile = activeProfile else { return }
+        for layer in profile.layers {
+            if case .single = layer.activator {
+                layerManager.deactivate(layer.name)
+            }
+        }
+    }
+
     // MARK: - Private — Press/Release Flow
 
     private func handlePress(elementName: String, in profile: Profile) {

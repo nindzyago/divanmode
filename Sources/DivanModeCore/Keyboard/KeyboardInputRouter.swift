@@ -9,10 +9,13 @@ public final class KeyboardInputRouter {
     private let mappingEngine: MappingEngine
     private let analogHandler: AnalogHandler?
 
-    /// Digital buttons that are down, and the most recent one pressed: the button that
-    /// asked for the keyboard, since the toggle comes from its binding.
+    /// Physical buttons that are down. When the keyboard opens with exactly one of them held,
+    /// that button asked for it (a press or a long press) and pressing it again closes the
+    /// keyboard; with none (a touchpad gesture, a macro, an on-release binding) or several
+    /// (a chord) only ○ and the «скрыть» key close it.
     private var held: Set<String> = []
-    private var lastPressed: String?
+    /// A toggle is waiting for the next pass of the main queue; a pause or stop cancels it.
+    private var pendingToggle = false
 
     public init(keyboard: OnScreenKeyboardController, mappingEngine: MappingEngine, analogHandler: AnalogHandler?) {
         self.keyboard = keyboard
@@ -24,9 +27,9 @@ public final class KeyboardInputRouter {
     public var isKeyboardOpen: Bool { keyboard.isOpen }
 
     public func handleInput(elementName: String, value: Float, from controller: ControllerHandle) {
-        if !elementName.hasSuffix("Axis") {
+        if Self.isPhysicalButton(elementName) {
             if value > 0.1 {
-                if held.insert(elementName).inserted { lastPressed = elementName }
+                held.insert(elementName)
             } else {
                 held.remove(elementName)
             }
@@ -42,7 +45,12 @@ public final class KeyboardInputRouter {
     /// still handling the press, so the switch waits for the next pass of the main queue:
     /// releasing the engine's held keys first would leave the button marked as held.
     public func requestToggle() {
-        DispatchQueue.main.async { [weak self] in self?.toggle() }
+        pendingToggle = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.pendingToggle else { return }
+            self.pendingToggle = false
+            self.toggle()
+        }
     }
 
     func toggle() {
@@ -50,12 +58,16 @@ public final class KeyboardInputRouter {
             closeKeyboard()
         } else {
             releaseMappings()
-            keyboard.open(opener: lastPressed, held: held)
+            keyboard.open(opener: held.count == 1 ? held.first : nil, held: held)
         }
     }
 
-    /// Pause, disconnect or stop: the keyboard goes away and the mappings start clean.
-    public func closeKeyboard() {
+    /// The keyboard goes away and the mappings start clean; a toggle still waiting is dropped.
+    /// - Parameter forgetHeld: after a pause or disconnect, whose button releases never
+    ///   arrived here.
+    public func closeKeyboard(forgetHeld: Bool = false) {
+        pendingToggle = false
+        if forgetHeld { held.removeAll() }
         guard keyboard.isOpen else { return }
         keyboard.close()
         releaseMappings()
@@ -64,5 +76,17 @@ public final class KeyboardInputRouter {
     private func releaseMappings() {
         analogHandler?.releaseAllHeldInputs()
         mappingEngine.releaseAllHeldKeys()
+        // A layer's activator released while typing never reaches the engine.
+        mappingEngine.releaseHeldLayers()
+    }
+
+    /// Sticks and touchpad surfaces are also reported as Up/Down/Left/Right "buttons";
+    /// only the D-pad's are real buttons.
+    static func isPhysicalButton(_ element: String) -> Bool {
+        if element.hasSuffix("Axis") { return false }
+        for direction in [" Up", " Down", " Left", " Right"] where element.hasSuffix(direction) {
+            return element.hasPrefix("Direction Pad")
+        }
+        return true
     }
 }

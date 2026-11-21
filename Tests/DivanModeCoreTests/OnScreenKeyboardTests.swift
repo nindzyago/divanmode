@@ -259,6 +259,26 @@ final class OnScreenKeyboardControllerTests: XCTestCase {
         XCTAssertEqual(output.events, [])
     }
 
+    func testTriggerHoveringNearTheMiddleSendsOneReturn() {
+        for value: Float in [0.55, 0.45, 0.52, 0.48, 0.6, 0.4, 0.51] {
+            controller.handleInput(elementName: "Right Trigger", value: value)
+        }
+        XCTAssertEqual(output.events, [.key(36)])
+        controller.handleInput(elementName: "Right Trigger", value: 0.1)
+        controller.handleInput(elementName: "Right Trigger", value: 0.7)
+        XCTAssertEqual(output.events, [.key(36), .key(36)])
+    }
+
+    func testReopenStartsWithEmptyEchoAndNoShift() {
+        tap("Button A")
+        tap("Left Trigger")
+        XCTAssertEqual(controller.keyboard.echo, "й")
+        controller.close()
+        controller.open(opener: nil)
+        XCTAssertEqual(controller.keyboard.echo, "")
+        XCTAssertFalse(controller.keyboard.shift)
+    }
+
     func testLanguageChangeIsReported() {
         var languages: [KeyboardLanguage] = []
         controller.onLanguageChanged = { languages.append($0) }
@@ -358,6 +378,101 @@ final class KeyboardInputRouterTests: XCTestCase {
         send("Button A", 1)
         XCTAssertEqual(mouse.events.count, 1)
     }
+
+    /// Sticks are also reported as Up/Down/Left/Right "buttons"; a nudge between the R3 press
+    /// and the toggle must not become the button that closes the keyboard.
+    func testStickNudgeDoesNotBecomeTheOpener() {
+        send("Right Thumbstick Button", 1)
+        send("Right Thumbstick Up", 0.6)
+        settle()
+        XCTAssertTrue(router.isKeyboardOpen)
+        send("Right Thumbstick Button", 0)
+        send("Right Thumbstick Up", 0)
+        send("Right Thumbstick Up", 0.6)
+        XCTAssertTrue(router.isKeyboardOpen)
+        send("Right Thumbstick Button", 1)
+        XCTAssertFalse(router.isKeyboardOpen)
+    }
+
+    /// A chord opener: neither button closes it alone; R1 still moves the cursor.
+    func testChordOpenerLeavesItsButtonsAlone() {
+        let dispatcher = ActionDispatcher(keySimulator: keys, mouseSimulator: mouse)
+        let engine = MappingEngine(actionDispatcher: dispatcher)
+        engine.setProfile(Profile(name: "chord", bindings: [
+            BindingConfig(input: .chord(["Left Shoulder", "Right Shoulder"]), action: .system(.onScreenKeyboard)),
+        ]))
+        router = KeyboardInputRouter(keyboard: OnScreenKeyboardController(output: output), mappingEngine: engine, analogHandler: nil)
+        dispatcher.onKeyboardToggle = { [weak router] in router?.requestToggle() }
+
+        send("Left Shoulder", 1)
+        send("Right Shoulder", 1)
+        settle()
+        XCTAssertTrue(router.isKeyboardOpen)
+        send("Left Shoulder", 0)
+        send("Right Shoulder", 0)
+        send("Right Shoulder", 1); send("Right Shoulder", 0)
+        XCTAssertTrue(router.isKeyboardOpen)
+        XCTAssertEqual(output.events, [.key(124)])
+        send("Button B", 1)
+        XCTAssertFalse(router.isKeyboardOpen)
+    }
+
+    /// Hold L1 (a layer), open the keyboard from the layer, let go of L1 while typing:
+    /// after closing, ✕ is a click again, not the layer's key.
+    func testHeldLayerIsReleasedWithTheKeyboard() {
+        let dispatcher = ActionDispatcher(keySimulator: keys, mouseSimulator: mouse)
+        let engine = MappingEngine(actionDispatcher: dispatcher)
+        engine.setProfile(Profile(
+            name: "layered",
+            bindings: [BindingConfig(input: .single("Button A"), action: .mouseClick(.init(button: .left)))],
+            layers: [LayerConfig(name: "fn", activator: .single("Left Shoulder"), bindings: [
+                BindingConfig(input: .single("Button A"), action: .keyPress(.init(keyCode: 7, key: "X"))),
+                BindingConfig(input: .single("Right Thumbstick Button"), action: .system(.onScreenKeyboard)),
+            ])]
+        ))
+        router = KeyboardInputRouter(keyboard: OnScreenKeyboardController(output: output), mappingEngine: engine, analogHandler: nil)
+        dispatcher.onKeyboardToggle = { [weak router] in router?.requestToggle() }
+
+        send("Left Shoulder", 1)
+        send("Right Thumbstick Button", 1)
+        settle()
+        XCTAssertTrue(router.isKeyboardOpen)
+        send("Right Thumbstick Button", 0)
+        send("Left Shoulder", 0)
+        send("Button B", 1); send("Button B", 0)
+        XCTAssertFalse(router.isKeyboardOpen)
+        send("Button A", 1)
+        XCTAssertEqual(mouse.events.count, 1)
+        XCTAssertFalse(keys.events.contains(.press(7, 0)))
+    }
+
+    /// R3 and Home in the same pass: the pause wins, the keyboard does not open.
+    func testPauseCancelsAWaitingToggle() {
+        send("Right Thumbstick Button", 1)
+        router.closeKeyboard(forgetHeld: true)
+        settle()
+        XCTAssertFalse(router.isKeyboardOpen)
+    }
+
+    func testButtonReleasedDuringPauseIsForgotten() {
+        send("Button X", 1)                 // held when the pause starts
+        router.closeKeyboard(forgetHeld: true)
+        // its release is swallowed by the pause; then R3 opens the keyboard
+        send("Right Thumbstick Button", 1)
+        settle()
+        XCTAssertTrue(router.isKeyboardOpen)
+        send("Right Thumbstick Button", 0)
+        send("Right Thumbstick Button", 1)  // R3 alone was held: it closes
+        XCTAssertFalse(router.isKeyboardOpen)
+    }
+
+    func testPhysicalButtons() {
+        XCTAssertTrue(KeyboardInputRouter.isPhysicalButton("Direction Pad Up"))
+        XCTAssertTrue(KeyboardInputRouter.isPhysicalButton("Right Thumbstick Button"))
+        XCTAssertTrue(KeyboardInputRouter.isPhysicalButton("Left Trigger"))
+        XCTAssertFalse(KeyboardInputRouter.isPhysicalButton("Right Thumbstick Up"))
+        XCTAssertFalse(KeyboardInputRouter.isPhysicalButton("Left Thumbstick X Axis"))
+    }
 }
 
 /// The profile and config formats only grow.
@@ -381,5 +496,41 @@ final class OnScreenKeyboardCodingTests: XCTestCase {
         config.keyboard = KeyboardConfig(lastLayout: .english)
         let decoded = try JSONDecoder().decode(GlobalConfig.self, from: JSONEncoder().encode(config))
         XCTAssertEqual(decoded.keyboard?.lastLayout, .english)
+    }
+}
+
+final class KeyboardKeyCodesTests: XCTestCase {
+    func testLettersMapToTheirPhysicalKeys() {
+        XCTAssertEqual(KeyboardKeyCodes.physicalKey(for: "q")?.code, 12)
+        XCTAssertEqual(KeyboardKeyCodes.physicalKey(for: "й")?.code, 12)
+        XCTAssertEqual(KeyboardKeyCodes.physicalKey(for: "ё")?.code, 50)
+        XCTAssertEqual(KeyboardKeyCodes.physicalKey(for: "ю")?.code, 47)
+        XCTAssertEqual(KeyboardKeyCodes.physicalKey(for: "1")?.code, 18)
+        XCTAssertEqual(KeyboardKeyCodes.physicalKey(for: "1")?.shift, false)
+    }
+
+    func testCapitalsCarryShift() {
+        XCTAssertEqual(KeyboardKeyCodes.physicalKey(for: "Й")?.code, 12)
+        XCTAssertEqual(KeyboardKeyCodes.physicalKey(for: "Й")?.shift, true)
+        XCTAssertEqual(KeyboardKeyCodes.physicalKey(for: "A")?.shift, true)
+    }
+
+    func testCharactersWithoutAKeyStillType() {
+        XCTAssertNil(KeyboardKeyCodes.physicalKey(for: "₽"))
+        XCTAssertNil(KeyboardKeyCodes.physicalKey(for: "?"))
+    }
+
+    func testEveryGridCharacterIsHandled() {
+        for language in KeyboardLanguage.allCases {
+            for symbols in [false, true] {
+                for row in KeyboardLayouts.rows(language: language, symbols: symbols) {
+                    for cell in row {
+                        if case .character(let text) = cell.key, !symbols, text != "?" {
+                            XCTAssertNotNil(KeyboardKeyCodes.physicalKey(for: Character(text)), text)
+                        }
+                    }
+                }
+            }
+        }
     }
 }

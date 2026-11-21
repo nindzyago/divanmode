@@ -78,11 +78,14 @@ extension KeySimulator: KeyboardOutput {
     public func typeText(_ text: String) throws {
         for character in text {
             let units = Array(String(character).utf16)
+            // The physical key that carries this character, for apps that read key codes
+            // (browsers' KeyboardEvent.code, terminals); the text itself wins everywhere else.
+            let physical = KeyboardKeyCodes.physicalKey(for: character)
             for down in [true, false] {
-                guard let event = CGEvent(keyboardEventSource: eventSource, virtualKey: 0, keyDown: down) else {
+                guard let event = CGEvent(keyboardEventSource: eventSource, virtualKey: physical?.code ?? 0, keyDown: down) else {
                     throw SimulationError.eventCreationFailed
                 }
-                event.flags = []
+                event.flags = physical?.shift == true ? .maskShift : []
                 event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
                 event.post(tap: .cghidEventTap)
             }

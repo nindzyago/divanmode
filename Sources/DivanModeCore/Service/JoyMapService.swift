@@ -144,7 +144,7 @@ public final class JoyMapService {
     }
 
     public func stop() {
-        keyboardRouter.closeKeyboard()
+        keyboardRouter.closeKeyboard(forgetHeld: true)
         pauseMonitor.stop()
         analogHandler.stop()
         mappingEngine.releaseAllHeldKeys()
@@ -230,7 +230,7 @@ public final class JoyMapService {
         if let index = status.connectedControllers.firstIndex(where: { $0.id == handle.id }) {
             status.connectedControllers.remove(at: index)
         }
-        keyboardRouter.closeKeyboard()
+        keyboardRouter.closeKeyboard(forgetHeld: true)
         analogHandler.releaseAllHeldInputs()
         mappingEngine.releaseAllHeldKeys()
         logger.info("Controller disconnected: \(handle.vendorName)")
@@ -239,7 +239,7 @@ public final class JoyMapService {
     private func onPauseChanged(_ reason: PauseMonitor.Reason?) {
         status.pauseReason = reason?.description
         if reason != nil {
-            keyboardRouter.closeKeyboard()
+            keyboardRouter.closeKeyboard(forgetHeld: true)
             analogHandler.releaseAllHeldInputs()
             mappingEngine.releaseAllHeldKeys()
         }
