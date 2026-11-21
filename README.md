@@ -21,7 +21,7 @@ DivanMode is a macOS menu bar app that maps gamepad input to mouse and keyboard.
 
 - **Mouse and keyboard from a gamepad.** Sticks move the cursor or scroll, buttons click or press keys and shortcuts, and the D-pad sends arrow keys with auto-repeat. Macros, chords, layers and per-app profiles come from JoyMapKit.
 - **Doesn't fight macOS.** Since macOS 13 Launchpad, the ⌘-Tab switcher and Mission Control react to a controller on their own. DivanMode pauses while they are open, so moves aren't doubled. You can add your own apps to the exclusion list too.
-- **On-screen keyboard.** Press the right stick (R3 in the `tv.json` profile, or assign "Экранная клавиатура" to any button) and a big PlayStation-style keyboard appears at the bottom of the screen. The D-pad or left stick moves the highlight, ✕ types, □ deletes, △ is space, L1/R1 move the text cursor, L2 is Shift, R2 is Return, L3 switches Russian / English, and ○ or R3 hides it. Letters go straight into the focused app, whatever keyboard layout macOS has selected. While it is open the controller drives only the keyboard.
+- **On-screen keyboard.** Hold the touchpad pressed (the long press in the `tv.json` profile), or assign "Экранная клавиатура" to any button, and a big PlayStation-style keyboard appears at the bottom of the screen. The D-pad or left stick moves the highlight, ✕ types, □ deletes, △ is space, L1/R1 move the text cursor, L2 is Shift, R2 is Return, L3 switches Russian / English, and ○ or a press on the touchpad hides it. Letters go straight into the focused app, whatever keyboard layout macOS has selected. While it is open the controller drives only the keyboard.
 - **Settings window with a live controller.** A DualShock 4 drawing lights up the buttons you press. Each stick has its own mode, speed, dead zone and response curve.
 - **Works with** DualShock 4, DualSense, Xbox, Switch Pro and MFi controllers through Apple's GameController framework, with no drivers.
 
@@ -73,7 +73,7 @@ The `tv.json` profile maps the controller like this:
 | D-pad | Arrow keys (repeat while held) |
 | L1 / R1 | Previous / next focus zone (⇧Tab / Tab) |
 | L2 / R2 | Previous / next desktop (⌃← / ⌃→) |
-| R3 (press the right stick) | On-screen keyboard |
+| Touchpad, held pressed | On-screen keyboard (a short press still clicks, on release) |
 
 Limitation: the keyboard types characters directly, which a few programs (some games, remote desktop clients) ignore; there, use a real keyboard or dictation.
 
@@ -98,7 +98,7 @@ MIT. See [LICENSE](LICENSE). The original JoyMapKit copyright notice is preserve
 **Что умеет**
 - Стики работают как мышь или прокрутка, кнопки — как клики и клавиши, крестовина — как стрелки с повтором при удержании. Макросы, аккорды, слои и профили для разных приложений достались от JoyMapKit.
 - Не мешает macOS: с macOS 13 Launchpad, переключатель ⌘-Tab и Mission Control сами понимают геймпад. Пока они открыты, DivanMode на паузе. Свои приложения-исключения можно добавить в настройках.
-- Экранная клавиатура, как на PlayStation: нажатие правого стика (R3) в профиле TV или действие «Экранная клавиатура» на любой кнопке. Крестовина или левый стик двигают подсветку, ✕ печатает, □ стирает, △ — пробел, L1/R1 двигают курсор в тексте, L2 — Shift, R2 — Enter, L3 переключает русский и английский, ○ или R3 скрывают клавиатуру. Буквы сразу попадают в активное приложение при любой раскладке macOS. Пока клавиатура открыта, геймпад управляет только ею.
+- Экранная клавиатура, как на PlayStation: долгое нажатие на тачпад в профиле TV или действие «Экранная клавиатура» на любой кнопке. Крестовина или левый стик двигают подсветку, ✕ печатает, □ стирает, △ — пробел, L1/R1 двигают курсор в тексте, L2 — Shift, R2 — Enter, L3 переключает русский и английский, ○ или нажатие на тачпад скрывают клавиатуру. Буквы сразу попадают в активное приложение при любой раскладке macOS. Пока клавиатура открыта, геймпад управляет только ею.
 - Окно настроек на русском: живая картинка DualShock 4 с подсветкой нажатых кнопок и отдельные режим, скорость, мёртвая зона и кривая отклика для каждого стика.
 - Поддерживает DualShock 4, DualSense, Xbox, Switch Pro и MFi-геймпады, без драйверов.
 

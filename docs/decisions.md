@@ -3,6 +3,13 @@
 Every decision with a real alternative, newest first: the owner's (design answers, chat, review
 answers) and the agents' (calls made without asking). `K<n>` ids are permanent.
 
+## K18 · 2026-11-21: Клавиатура на долгом нажатии тачпада вместо R3 (on-screen-keyboard, change of D1 by the owner)
+
+By: owner · Area: Keyboard · Status: active · Reviewed: yes
+Source: chat, 2026-11-21
+
+Владелец попросил вызывать клавиатуру долгим нажатием на тачпад. В профиле TV (пример и рабочий `~/.config/divanmode/profiles/TV.json`) R3 больше не вызывает клавиатуру; у «Touchpad Button» `longPressAction` = «Экранная клавиатура». Нажатие на тачпад при открытой клавиатуре её закрывает. Цена: короткий клик тачпадом теперь срабатывает при отпускании, а удержание тачпада дольше 450 мс (например, перетаскивание) открывает клавиатуру вместо перетаскивания. Тест `OnScreenKeyboardLongPressTests` зависит от незакоммиченной функции долгого нажатия и коммитится вместе с ней.
+
 ## K17 · 2026-11-21: Символы несут код своей физической клавиши (after verification)
 
 By: agent · Area: Simulation · Status: active · Reviewed: no

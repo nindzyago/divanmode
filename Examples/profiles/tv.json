@@ -21,6 +21,10 @@
       "input": {
         "element": "Touchpad Button",
         "type": "single"
+      },
+      "longPressAction": {
+        "action": "onScreenKeyboard",
+        "type": "system"
       }
     },
     {
@@ -97,16 +101,6 @@
     },
     {
       "action": {
-        "action": "onScreenKeyboard",
-        "type": "system"
-      },
-      "input": {
-        "element": "Right Thumbstick Button",
-        "type": "single"
-      }
-    },
-    {
-      "action": {
         "key": "Up Arrow",
         "keyCode": 126,
         "modifiers": [],
@@ -175,7 +169,7 @@
   "metadata": {
     "author": "DivanMode",
     "createdAt": "2026-11-02T00:00:00Z",
-    "description": "Couch / TV: left stick = mouse, right stick = scroll, L1/R1 = focus zones, L2/R2 = desktops, R3 = on-screen keyboard",
+    "description": "Couch / TV: left stick = mouse, right stick = scroll, L1/R1 = focus zones, L2/R2 = desktops, hold the touchpad = on-screen keyboard",
     "modifiedAt": "2026-11-02T00:00:00Z"
   },
   "name": "TV",
