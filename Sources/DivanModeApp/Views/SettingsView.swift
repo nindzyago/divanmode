@@ -3,19 +3,20 @@ import AppKit
 import UniformTypeIdentifiers
 import DivanModeCore
 
-/// Settings window: System Settings–style sidebar with five pages.
+/// Settings window: System Settings–style sidebar with six pages.
 struct SettingsView: View {
     @ObservedObject var viewModel: AppViewModel
     @State private var page: Page? = .overview
 
     enum Page: String, CaseIterable, Identifiable {
-        case overview, sticks, buttons, pause, general
+        case overview, sticks, touchpad, buttons, pause, general
         var id: String { rawValue }
 
         var title: String {
             switch self {
             case .overview: return "Обзор"
             case .sticks: return "Стики"
+            case .touchpad: return "Тачпад"
             case .buttons: return "Кнопки"
             case .pause: return "Пауза"
             case .general: return "Общие"
@@ -26,6 +27,7 @@ struct SettingsView: View {
             switch self {
             case .overview: return "gamecontroller.fill"
             case .sticks: return "l.joystick.fill"
+            case .touchpad: return "hand.point.up.left.fill"
             case .buttons: return "circle.grid.cross.fill"
             case .pause: return "pause.fill"
             case .general: return "gearshape.fill"
@@ -36,6 +38,7 @@ struct SettingsView: View {
             switch self {
             case .overview: return Theme.brand
             case .sticks: return .orange
+            case .touchpad: return .purple
             case .buttons: return .pink
             case .pause: return .teal
             case .general: return .gray
@@ -67,6 +70,7 @@ struct SettingsView: View {
                     switch page ?? .overview {
                     case .overview: OverviewPage(viewModel: viewModel, page: $page)
                     case .sticks: SticksPage(viewModel: viewModel)
+                    case .touchpad: TouchpadPage(viewModel: viewModel)
                     case .buttons: ButtonsPage(viewModel: viewModel)
                     case .pause: PausePage(viewModel: viewModel)
                     case .general: GeneralPage(viewModel: viewModel)
@@ -321,22 +325,291 @@ private struct StickPreview: View {
     }
 }
 
+// MARK: - Touchpad
+
+struct TouchpadPage: View {
+    @ObservedObject var viewModel: AppViewModel
+    @State private var editingClick = false
+    @State private var editingGesture: GestureTarget?
+
+    private struct GestureTarget: Identifiable {
+        let kind: TouchpadGesture.Kind
+        var id: String { kind.rawValue }
+    }
+
+    private static let click = "Touchpad Button"
+
+    private var config: Binding<TouchpadConfig> {
+        Binding(get: { viewModel.touchpadConfig() }, set: { viewModel.setTouchpadConfig($0) })
+    }
+
+    var body: some View {
+        PageHeader(title: "Тачпад", subtitle: "Одним пальцем — точно навести курсор, двумя — прокрутка и жесты. Стик при этом тоже работает.")
+        if viewModel.editableProfile == nil {
+            Card { Text("Профиль не найден в ~/.config/divanmode/profiles").foregroundStyle(.secondary) }
+        } else {
+            Card(padding: 20) {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack {
+                        Text("Курсор").font(.headline)
+                        Spacer()
+                        Picker("", selection: config.mode) {
+                            Text("Мышь").tag(TouchpadConfig.TouchpadMode.mouse)
+                            Text("Выкл.").tag(TouchpadConfig.TouchpadMode.disabled)
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .frame(width: 160)
+                    }
+
+                    HStack(alignment: .top, spacing: 24) {
+                        TouchpadPreview(live: viewModel.live)
+                            .frame(width: 180, height: 90)
+
+                        VStack(alignment: .leading, spacing: 14) {
+                            if config.wrappedValue.mode == .mouse {
+                                LabeledSlider(title: "Скорость курсора", value: config.sensitivity, range: 0.1...3.0, step: 0.1, format: "%.1f")
+                                Text("Медленнее стика, чтобы попадать в мелкие кнопки. Как на трекпаде: курсор сдвигается на столько, на сколько скользнул палец.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            } else {
+                                Text("Тачпад не двигает курсор.").foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+
+            if config.wrappedValue.mode == .mouse {
+                Text("Жесты двумя пальцами").font(.headline).padding(.top, 4)
+                Card(padding: 20) {
+                    VStack(alignment: .leading, spacing: 14) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Прокрутка")
+                                Text("Как на трекпаде MacBook: курсор стоит, страница едет за пальцами")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Toggle("", isOn: twoFingerScroll).toggleStyle(.switch).labelsHidden()
+                        }
+                        if twoFingerScroll.wrappedValue {
+                            LabeledSlider(title: "Скорость прокрутки", value: scrollSpeed, range: 0.5...6.0, step: 0.1, format: "%.1f")
+                            HStack {
+                                Text("Инвертировать направление")
+                                Spacer()
+                                Toggle("", isOn: invertScroll).toggleStyle(.switch).labelsHidden()
+                            }
+                        }
+
+                        Divider()
+                        Group {
+                            gestureRow(.pinchOut, title: "Разведение пальцев")
+                            if gesture(.pinchOut).wrappedValue.enabled {
+                                repeatRow(.pinchOut)
+                            }
+                            gestureRow(.pinchIn, title: "Сведение пальцев")
+                            if gesture(.pinchIn).wrappedValue.enabled {
+                                repeatRow(.pinchIn)
+                            }
+                            if gesture(.pinchOut).wrappedValue.enabled || gesture(.pinchIn).wrappedValue.enabled {
+                                LabeledSlider(title: "Чувствительность щипка", value: pinchSensitivity, range: 0.5...2.0, step: 0.1, format: "%.1f")
+                            }
+
+                            Divider()
+                            gestureRow(.swipeRight, title: "Смахивание вправо",
+                                       detail: "Быстрый короткий жест; медленное движение — это прокрутка")
+                            gestureRow(.swipeLeft, title: "Смахивание влево")
+                        }
+                    }
+                }
+            }
+
+            Text("Нажатие и касание").font(.headline).padding(.top, 4)
+            Card(padding: 6) {
+                VStack(spacing: 0) {
+                    ButtonRow(element: Self.click, title: "Нажатие одним пальцем", action: viewModel.action(for: Self.click),
+                              pressed: (viewModel.live.states[Self.click] ?? 0) > 0.5) {
+                        editingClick = true
+                    }
+                    Divider().padding(.leading, 56)
+                    gestureRow(.twoFingerClick, title: "Нажатие двумя пальцами")
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 9)
+                    Divider().padding(.leading, 12)
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Касание вместо нажатия")
+                            Text("Лёгкое касание — клик, касание двумя пальцами — как нажатие двумя")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Toggle("", isOn: tapToClick).toggleStyle(.switch).labelsHidden()
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 9)
+                }
+            }
+        }
+        Color.clear.frame(height: 0)
+            .sheet(isPresented: $editingClick) {
+                ActionPickerSheet(element: Self.click, initial: viewModel.action(for: Self.click)) { action in
+                    viewModel.setAction(action, for: Self.click)
+                }
+            }
+        Color.clear.frame(height: 0)
+            .sheet(item: $editingGesture) { target in
+                ActionPickerSheet(element: "Touchpad \(target.kind.rawValue)",
+                                  initial: gesture(target.kind).wrappedValue.action) { action in
+                    gesture(target.kind).wrappedValue.action = action
+                }
+            }
+    }
+
+    /// A gesture with its on/off switch; the action opens the same picker as buttons do.
+    private func gestureRow(_ kind: TouchpadGesture.Kind, title: String, detail: String? = nil) -> some View {
+        let binding = gesture(kind)
+        return HStack(spacing: 12) {
+            Button { editingGesture = GestureTarget(kind: kind) } label: {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).foregroundStyle(binding.wrappedValue.enabled ? .primary : .secondary)
+                        if let detail {
+                            Text(detail).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    Spacer()
+                    Text(ActionText.describe(binding.wrappedValue.action))
+                        .foregroundStyle(binding.wrappedValue.enabled ? .secondary : .tertiary)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Toggle("", isOn: binding.enabled).toggleStyle(.switch).labelsHidden()
+        }
+    }
+
+    private func repeatRow(_ kind: TouchpadGesture.Kind) -> some View {
+        HStack {
+            Text("Повторять по ходу движения")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            Spacer()
+            Toggle("", isOn: Binding(
+                get: { gesture(kind).wrappedValue.repeats == true },
+                set: { gesture(kind).wrappedValue.repeats = $0 ? true : false }
+            ))
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .labelsHidden()
+        }
+        .padding(.leading, 16)
+        .help("Включено — для масштаба: чем дальше пальцы, тем больше шагов. Выключено — один раз за жест, например Mission Control.")
+    }
+}
+
+extension TouchpadPage {
+    private func gesture(_ kind: TouchpadGesture.Kind) -> Binding<TouchpadGesture> {
+        Binding(
+            get: { config.wrappedValue.gesture(kind) },
+            set: { config.wrappedValue.setGesture($0, for: kind) }
+        )
+    }
+
+    private var pinchSensitivity: Binding<Double> {
+        Binding(
+            get: { config.wrappedValue.pinchSensitivity ?? 1.0 },
+            set: { config.wrappedValue.pinchSensitivity = $0 }
+        )
+    }
+
+    private var tapToClick: Binding<Bool> {
+        Binding(
+            get: { config.wrappedValue.tapToClick ?? false },
+            set: { config.wrappedValue.tapToClick = $0 ? true : nil }
+        )
+    }
+
+    private var twoFingerScroll: Binding<Bool> {
+        Binding(
+            get: { config.wrappedValue.twoFingerScroll ?? true },
+            set: { config.wrappedValue.twoFingerScroll = $0 ? nil : false }
+        )
+    }
+
+    private var scrollSpeed: Binding<Double> {
+        Binding(
+            get: { config.wrappedValue.scrollSpeed ?? TouchpadConfig.defaultScrollSpeed },
+            set: { config.wrappedValue.scrollSpeed = $0 }
+        )
+    }
+
+    private var invertScroll: Binding<Bool> {
+        Binding(
+            get: { config.wrappedValue.invertScroll ?? false },
+            set: { config.wrappedValue.invertScroll = $0 ? true : nil }
+        )
+    }
+}
+
+/// The touchpad from above, with a dot for each finger on it.
+private struct TouchpadPreview: View {
+    @ObservedObject var live: LiveInput
+
+    private var fingers: [(x: Float, y: Float)] {
+        ["Touchpad 1", "Touchpad 2"].compactMap { finger in
+            let x = live.states["\(finger) X Axis"] ?? 0
+            let y = live.states["\(finger) Y Axis"] ?? 0
+            return abs(x) > 0.0001 || abs(y) > 0.0001 ? (x, y) : nil
+        }
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+            ZStack {
+                shape.fill(Color.primary.opacity(0.04))
+                shape.strokeBorder(Theme.hairline)
+                ForEach(Array(fingers.enumerated()), id: \.offset) { _, finger in
+                    Circle()
+                        .fill(Color.accentColor)
+                        .frame(width: 14, height: 14)
+                        .shadow(color: Color.accentColor.opacity(0.5), radius: 4)
+                        .offset(x: CGFloat(finger.x) * (geo.size.width / 2 - 7),
+                                y: -CGFloat(finger.y) * (geo.size.height / 2 - 7))
+                }
+            }
+        }
+    }
+}
+
 // MARK: - Buttons
 
 struct ButtonsPage: View {
     @ObservedObject var viewModel: AppViewModel
     @State private var editing: EditTarget?
 
-    private struct EditTarget: Identifiable { let id: String }
+    private struct EditTarget: Identifiable {
+        let element: String
+        let longPress: Bool
+        var id: String { element + (longPress ? "#long" : "") }
+    }
 
     /// Every button the profile can remap, in the order they sit on a DualShock.
     /// PS is left out: holding it opens the macOS app switcher.
+    /// The touchpad click lives on the Touchpad page.
     private static let elements = [
         "Button A", "Button B", "Button X", "Button Y",
         "Left Shoulder", "Right Shoulder", "Left Trigger", "Right Trigger",
         "Direction Pad Up", "Direction Pad Down", "Direction Pad Left", "Direction Pad Right",
         "Left Thumbstick Button", "Right Thumbstick Button",
-        "Button Menu", "Button Options", "Touchpad Button",
+        "Button Menu", "Button Options",
     ]
 
     var body: some View {
@@ -346,11 +619,27 @@ struct ButtonsPage: View {
         } else {
             Card(padding: 6) {
                 VStack(spacing: 0) {
+                    HStack(spacing: 8) {
+                        Spacer()
+                        Text("Нажатие").padding(.leading, 8).frame(width: ButtonPairRow.columnWidth, alignment: .leading)
+                        Text("Удержание").padding(.leading, 8).frame(width: ButtonPairRow.columnWidth, alignment: .leading)
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 12)
+                    .padding(.top, 6)
+                    .padding(.bottom, 2)
                     ForEach(Array(Self.elements.enumerated()), id: \.element) { index, element in
                         if index > 0 { Divider().padding(.leading, 56) }
-                        ButtonRow(element: element, action: viewModel.action(for: element), pressed: (viewModel.live.states[element] ?? 0) > 0.5) {
-                            editing = EditTarget(id: element)
-                        }
+                        ButtonPairRow(
+                            element: element,
+                            action: viewModel.action(for: element),
+                            longPress: viewModel.longPressAction(for: element),
+                            longPressAvailable: !AppViewModel.triggerElements.contains(element),
+                            pressed: (viewModel.live.states[element] ?? 0) > 0.5,
+                            onTapPress: { editing = EditTarget(element: element, longPress: false) },
+                            onTapLongPress: { editing = EditTarget(element: element, longPress: true) }
+                        )
                     }
                 }
             }
@@ -371,14 +660,21 @@ struct ButtonsPage: View {
                     }
                 }
             }
-            Text("Изменения применяются сразу. PS зарезервирована: удержание открывает переключатель приложений macOS.")
+            Text("Изменения применяются сразу. Удержание — дольше \(String(format: "%.2g", Double(MappingEngine.longPressMs) / 1000)) с; у кнопки с действием на удержание обычное нажатие срабатывает при отпускании. Кнопки без него работают как раньше. PS зарезервирована: удержание открывает переключатель приложений macOS.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
         Color.clear.frame(height: 0)
             .sheet(item: $editing) { target in
-                ActionPickerSheet(element: target.id, initial: viewModel.action(for: target.id)) { action in
-                    viewModel.setAction(action, for: target.id)
+                if target.longPress {
+                    ActionPickerSheet(element: target.element, titleSuffix: "удержание",
+                                      initial: viewModel.longPressAction(for: target.element)) { action in
+                        viewModel.setLongPressAction(action, for: target.element)
+                    }
+                } else {
+                    ActionPickerSheet(element: target.element, initial: viewModel.action(for: target.element)) { action in
+                        viewModel.setAction(action, for: target.element)
+                    }
                 }
             }
     }
@@ -400,9 +696,84 @@ struct ButtonsPage: View {
     }
 }
 
+/// A button with two clickable cells: what a press does and what holding it does.
+/// Highlights while that button is held on the controller.
+private struct ButtonPairRow: View {
+    static let columnWidth: CGFloat = 150
+
+    let element: String
+    let action: ActionConfig?
+    let longPress: ActionConfig?
+    let longPressAvailable: Bool
+    let pressed: Bool
+    let onTapPress: () -> Void
+    let onTapLongPress: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ButtonGlyph(element: element)
+                .padding(.trailing, 6)
+            Text(ControllerNames.name(for: element))
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            ActionCell(action: action, onTap: onTapPress)
+            if longPressAvailable {
+                ActionCell(action: longPress, emptyText: "—", onTap: onTapLongPress)
+            } else {
+                Text("—")
+                    .foregroundStyle(.quaternary)
+                    .padding(.leading, 8)
+                    .frame(width: Self.columnWidth, alignment: .leading)
+                    .help("У L2 и R2 нет удержания: это аналоговые курки")
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 5)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(pressed ? Color.accentColor.opacity(0.12) : Color.clear)
+        )
+    }
+}
+
+/// One action in a button row; click to change it.
+private struct ActionCell: View {
+    let action: ActionConfig?
+    var emptyText: String?
+    let onTap: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: onTap) {
+            HStack(spacing: 4) {
+                Text(action == nil ? (emptyText ?? ActionText.describe(nil)) : ActionText.describe(action))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .foregroundStyle(action == nil ? .tertiary : .secondary)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .frame(width: ButtonPairRow.columnWidth)
+            .contentShape(Rectangle())
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(Color.primary.opacity(hovering ? 0.06 : 0))
+            )
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(ActionText.describe(action))
+    }
+}
+
 /// One clickable button row; highlights while that button is held on the controller.
 private struct ButtonRow: View {
     let element: String
+    var title: String?
     let action: ActionConfig?
     let pressed: Bool
     let onTap: () -> Void
@@ -412,7 +783,7 @@ private struct ButtonRow: View {
         Button(action: onTap) {
             HStack(spacing: 14) {
                 ButtonGlyph(element: element)
-                Text(ControllerNames.name(for: element))
+                Text(title ?? ControllerNames.name(for: element))
                 Spacer()
                 Text(ActionText.describe(action))
                     .foregroundStyle(action == nil ? .tertiary : .secondary)

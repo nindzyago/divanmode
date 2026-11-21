@@ -171,6 +171,7 @@ enum ControllerNames {
         case "Button Options": return ("SHR", .secondary)
         case "Button Home": return ("PS", .secondary)
         case "Touchpad Button": return ("TP", .secondary)
+        case _ where element.hasPrefix("Touchpad "): return ("TP", .secondary)
         case "Left Thumbstick Button": return ("L3", .secondary)
         case "Right Thumbstick Button": return ("R3", .secondary)
         case "Direction Pad Up": return ("↑", .secondary)
@@ -227,6 +228,11 @@ enum ControllerNames {
         case "Button Options": return "Share"
         case "Button Home": return "PS"
         case "Touchpad Button": return "Тачпад"
+        case "Touchpad pinchOut": return "Разведение пальцев"
+        case "Touchpad pinchIn": return "Сведение пальцев"
+        case "Touchpad swipeLeft": return "Смахивание двумя пальцами влево"
+        case "Touchpad swipeRight": return "Смахивание двумя пальцами вправо"
+        case "Touchpad twoFingerClick": return "Нажатие двумя пальцами"
         case "Left Thumbstick Button": return "Нажатие левого стика"
         case "Right Thumbstick Button": return "Нажатие правого стика"
         case "Direction Pad Up": return "Крестовина вверх"

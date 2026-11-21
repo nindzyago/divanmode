@@ -34,16 +34,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Clicking the Dock icon opens settings. The menu bar icon can be hidden on a crowded
     /// menu bar (a TV-scaled display is only ~1024 points wide), so the Dock is the sure way in.
+    /// Also when the window is already open: it may sit behind other windows or on another desktop.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !flag {
-            NSApp.activate(ignoringOtherApps: true)
-            if let open = Self.openSettings {
-                open()
-            } else {
-                print("DivanMode: Dock reopen before openWindow was available")
-            }
-        }
+        Self.showSettings()
         return true
+    }
+
+    /// Open the settings window and put it in front of everything, on the current desktop.
+    /// Activating the app alone left it behind other apps' windows, which then took the clicks.
+    static func showSettings() {
+        NSApp.activate(ignoringOtherApps: true)
+        if let open = openSettings {
+            open()
+        } else {
+            print("DivanMode: settings requested before openWindow was available")
+        }
+        // openWindow creates the window on the next pass of the run loop
+        DispatchQueue.main.async { bringSettingsToFront() }
+    }
+
+    static func bringSettingsToFront() {
+        guard let window = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("settings") == true })
+            ?? NSApp.windows.first(where: { $0.title == "DivanMode" && $0.canBecomeMain }) else { return }
+        window.collectionBehavior.insert(.moveToActiveSpace)
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
     }
 
     /// Right-click on the Dock icon.
@@ -56,8 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openSettingsFromMenu() {
-        NSApp.activate(ignoringOtherApps: true)
-        Self.openSettings?()
+        Self.showSettings()
     }
 
     func applicationWillTerminate(_ notification: Notification) {

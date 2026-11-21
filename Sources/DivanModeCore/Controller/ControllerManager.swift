@@ -26,6 +26,24 @@ private enum GamepadInputFanout {
             guard let current = handlers[ObjectIdentifier(gamepad)] else { return }
             for handler in current.values { handler(gamepad, element) }
         }
+        // Finger movement on the touchpad never reaches the gamepad's handler (only its
+        // click does), so listen to the touch surfaces themselves.
+        for touchpad in touchSurfaces(of: gamepad) {
+            touchpad.valueChangedHandler = { [weak gamepad] touchpad, _, _ in
+                guard let gamepad, let current = handlers[ObjectIdentifier(gamepad)] else { return }
+                for handler in current.values { handler(gamepad, touchpad) }
+            }
+        }
+    }
+
+    private static func touchSurfaces(of gamepad: GCExtendedGamepad) -> [GCControllerDirectionPad] {
+        if let dualSense = gamepad as? GCDualSenseGamepad {
+            return [dualSense.touchpadPrimary, dualSense.touchpadSecondary]
+        }
+        if let dualShock = gamepad as? GCDualShockGamepad {
+            return [dualShock.touchpadPrimary, dualShock.touchpadSecondary]
+        }
+        return []
     }
 
     static func remove(token: UUID) {
@@ -82,6 +100,8 @@ public final class ControllerManager: ControllerManaging {
             guard let controller = notification.object as? GCController else { return }
             self?.controllerDisconnected(controller)
         }
+
+        FullReportEnabler.start()
 
         // Handle controllers already connected at launch
         for controller in GCController.controllers() {

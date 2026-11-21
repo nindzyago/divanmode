@@ -33,7 +33,7 @@ swiftc $FLAGS -module-name DivanModeCore -I $OUT -emit-module -emit-module-path 
 swiftc $FLAGS -module-name DivanModeApp -I $OUT \
     -c $(find $ROOT/Sources/DivanModeApp -name '*.swift') -o $OUT/DivanModeApp.o
 swiftc -target $TARGET $OUT/DivanModeApp.o $OUT/DivanModeCore.o $OUT/Logging.o \
-    -framework GameController -framework CoreGraphics -framework ApplicationServices \
+    -framework GameController -framework IOKit -framework CoreGraphics -framework ApplicationServices \
     -framework AppKit -framework SwiftUI -o $OUT/DivanMode
 
 APP=$OUT/DivanMode.app

@@ -267,6 +267,15 @@ final class AppViewModel: ObservableObject {
         scheduleApply()
     }
 
+    func touchpadConfig() -> TouchpadConfig {
+        editableProfile?.touchpad ?? TouchpadConfig()
+    }
+
+    func setTouchpadConfig(_ config: TouchpadConfig) {
+        editableProfile?.touchpad = config
+        scheduleApply()
+    }
+
     func setPauseConfig(_ config: PauseConfig) {
         pauseConfig = config
         scheduleApply()
@@ -284,7 +293,35 @@ final class AppViewModel: ObservableObject {
             guard let trigger = profile.triggers[element], trigger.mode == .digital else { return nil }
             return trigger.action
         }
-        return profile.bindings.first { $0.layer == nil && $0.input == .single(element) }?.action
+        let action = profile.bindings.first { $0.layer == nil && $0.input == .single(element) }?.action
+        return action == ActionConfig.none ? nil : action
+    }
+
+    /// What holding the button does (base layer only). Triggers have no long press.
+    func longPressAction(for element: String) -> ActionConfig? {
+        editableProfile?.bindings.first { $0.layer == nil && $0.input == .single(element) }?.longPressAction
+    }
+
+    /// nil removes the long press; the button then fires on press again, as before.
+    func setLongPressAction(_ action: ActionConfig?, for element: String) {
+        guard var profile = editableProfile, !Self.triggerElements.contains(element) else { return }
+        let index = profile.bindings.firstIndex { $0.layer == nil && $0.input == .single(element) }
+        switch (action, index) {
+        case let (action?, index?):
+            profile.bindings[index].longPressAction = action
+        case let (action?, nil):
+            profile.bindings.append(BindingConfig(input: .single(element), action: .none, longPressAction: action))
+        case let (nil, index?):
+            if profile.bindings[index].action == .none {
+                profile.bindings.remove(at: index)
+            } else {
+                profile.bindings[index].longPressAction = nil
+            }
+        case (nil, nil):
+            break
+        }
+        editableProfile = profile
+        scheduleApply()
     }
 
     /// Assign an action to a button; nil removes the assignment.
@@ -304,7 +341,13 @@ final class AppViewModel: ObservableObject {
             switch (action, index) {
             case let (action?, index?): profile.bindings[index].action = action
             case let (action?, nil): profile.bindings.append(BindingConfig(input: .single(element), action: action))
-            case let (nil, index?): profile.bindings.remove(at: index)
+            case let (nil, index?):
+                // Keep the binding while it still has a long press
+                if profile.bindings[index].longPressAction != nil {
+                    profile.bindings[index].action = .none
+                } else {
+                    profile.bindings.remove(at: index)
+                }
             case (nil, nil): break
             }
         }
@@ -443,7 +486,8 @@ final class AppViewModel: ObservableObject {
                     self.inputBuffer[elementName] = value
                     self.inputDirty = true
                 }
-                if value > 0.5, !elementName.hasSuffix("Axis") {
+                // Touchpad finger positions also arrive as direction "buttons"; they are not presses
+                if value > 0.5, !elementName.hasSuffix("Axis"), elementName == "Touchpad Button" || !elementName.hasPrefix("Touchpad ") {
                     self.pendingLastPressed = elementName
                 }
 

@@ -23,7 +23,19 @@ public final class MappingEngine {
         let action: ActionConfig
     }
 
+    /// A press on a button with a long-press action, waiting to see if it is short or long.
+    private struct PendingLongPress {
+        let binding: BindingConfig
+        let longAction: ActionConfig
+        let timer: Timer
+        var fired = false
+    }
+
+    /// Holding a button this long counts as a long press.
+    public static let longPressMs = 450
+
     private var activeProfile: Profile?
+    private var pendingLongPresses: [String: PendingLongPress] = [:]
     private var heldBindings: [String: HeldBinding] = [:]
     /// Each member references the same activation, which is released exactly once.
     private var activeChordActions: [String: ActiveChord] = [:]
@@ -174,6 +186,12 @@ public final class MappingEngine {
         let chords = Array(activeChordActions.values)
         heldBindings.removeAll()
         activeChordActions.removeAll()
+        let longPresses = Array(pendingLongPresses.values)
+        pendingLongPresses.removeAll()
+        for pending in longPresses {
+            pending.timer.invalidate()
+            if pending.fired { dispatch(pending.longAction, pressed: false) }
+        }
 
         invalidateAllWhileHeldTimers()
         for (_, timer) in turboTimers { timer.invalidate() }
@@ -233,6 +251,10 @@ public final class MappingEngine {
                 if let held = heldBindings.removeValue(forKey: element), held.hasPressedAction {
                     dispatch(held.action, pressed: false)
                 }
+                if let pending = pendingLongPresses.removeValue(forKey: element) {
+                    pending.timer.invalidate()
+                    if pending.fired { dispatch(pending.longAction, pressed: false) }
+                }
                 invalidateWhileHeldTimer(for: element)
             }
         }
@@ -245,6 +267,18 @@ public final class MappingEngine {
         if let chord = activeChordActions[elementName] {
             // Release the chord action when the first chord member is released
             releaseChord(id: chord.id)
+            return
+        }
+
+        if let pending = pendingLongPresses.removeValue(forKey: elementName) {
+            pending.timer.invalidate()
+            if pending.fired {
+                dispatch(pending.longAction, pressed: false)
+            } else {
+                // Short press: the normal action, as a tap
+                dispatch(pending.binding.action, pressed: true)
+                dispatch(pending.binding.action, pressed: false)
+            }
             return
         }
 
@@ -287,6 +321,19 @@ public final class MappingEngine {
 
     private func applyHoldBehavior(binding: BindingConfig, elementName: String, pressed: Bool, wasHeld: Bool) {
         let holdBehavior = binding.holdBehavior ?? .onPress
+
+        // A long-press action makes the button wait: only buttons that have one are delayed.
+        if let longAction = binding.longPressAction {
+            guard pressed, !wasHeld, pendingLongPresses[elementName] == nil else { return }
+            let timer = Timer(timeInterval: Double(Self.longPressMs) / 1000.0, repeats: false) { [weak self] _ in
+                guard let self, self.pendingLongPresses[elementName] != nil else { return }
+                self.pendingLongPresses[elementName]?.fired = true
+                self.dispatch(longAction, pressed: true)
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            pendingLongPresses[elementName] = PendingLongPress(binding: binding, longAction: longAction, timer: timer)
+            return
+        }
 
         // Toggle must be handled before the general guard since it needs to fire on re-press
         if case .toggle = holdBehavior, pressed {

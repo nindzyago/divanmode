@@ -6,6 +6,8 @@ import DivanModeCore
 /// a mouse click or a trackpad gesture.
 struct ActionPickerSheet: View {
     let element: String
+    /// Shown after the button name, e.g. "удержание".
+    var titleSuffix: String?
     let initial: ActionConfig?
     let onSave: (ActionConfig?) -> Void
 
@@ -15,8 +17,9 @@ struct ActionPickerSheet: View {
 
     enum Tab: Hashable { case keyboard, gestures }
 
-    init(element: String, initial: ActionConfig?, onSave: @escaping (ActionConfig?) -> Void) {
+    init(element: String, titleSuffix: String? = nil, initial: ActionConfig?, onSave: @escaping (ActionConfig?) -> Void) {
         self.element = element
+        self.titleSuffix = titleSuffix
         self.initial = initial
         self.onSave = onSave
         _selection = State(initialValue: initial)
@@ -81,7 +84,7 @@ struct ActionPickerSheet: View {
         HStack(spacing: 12) {
             ButtonGlyph(element: element)
             VStack(alignment: .leading, spacing: 2) {
-                Text(ControllerNames.name(for: element)).font(.headline)
+                Text(ControllerNames.name(for: element) + (titleSuffix.map { " · \($0)" } ?? "")).font(.headline)
                 HStack(spacing: 4) {
                     Text(ActionText.describe(initial))
                     if selection != initial {
