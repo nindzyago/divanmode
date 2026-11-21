@@ -1,14 +1,14 @@
 # Design: on-screen-keyboard — Экранная клавиатура с геймпада
 
-> Status: awaiting-approval · Revision: r1 · Date: 2026-11-21 · Author: Claude (Opus 5.5)
-> Artifact: plan/designs/on-screen-keyboard.html
+> Status: approved 2026-11-21 r1 · Revision: r1 · Date: 2026-11-21 · Author: Claude (Opus 5.5)
+> Artifact: https://claude.ai/artifact/1Ztr63Hg8zrXPEs6rG3ecu (plan/designs/on-screen-keyboard.html)
 > Approvers: anyone · Quorum: 1
 > Involvement: light
 > Rounds: none
 > Bench: none
 > Tokens: none
 > Accepted below AA: none
-> Human touches: 1 (выбор уровня участия) · As built: not yet
+> Human touches: 3 (уровень участия, ответы на странице, D4 в чате) · As built: not yet
 > Playbook: `<CraftSpec>/playbooks/design.md`. Section order is fixed; write "none" if empty.
 
 ## 1. What changes for users
@@ -191,8 +191,11 @@ Migrations, new dependencies and new services: none.
 ## 9. Answers
 
 Filled by the agent from the page, comments and chat.
-r1: хеш этого файла на коммите `design: on-screen-keyboard r1` (записан в `design-data` страницы).
+r1 `ae0add3d872124a5e24080b130c758e6722676ee35a437d4870865398bbc7d02`.
 
 | Rev | D | Who | Choice | Also | Answer | Comment | At |
 |---|---|---|---|---|---|---|---|
-| | | | | | | | |
+| r1 | D1 | u_keB88K1JJcxRTlWeKjl99g (страница) | a | — | yes | — | 2026-11-21T06:54Z |
+| r1 | D2 | u_keB88K1JJcxRTlWeKjl99g (страница) | a | — | yes | — | 2026-11-21T06:54Z |
+| r1 | D3 | u_keB88K1JJcxRTlWeKjl99g (страница) | a | — | yes | — | 2026-11-21T06:54Z |
+| r1 | D4 | владелец (чат: «D4: a») | a | — | yes | — | 2026-11-21 |
