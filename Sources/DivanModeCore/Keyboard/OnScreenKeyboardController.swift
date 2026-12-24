@@ -193,7 +193,7 @@ public final class OnScreenKeyboardController {
         stopRepeat()
         action()
         repeating = (element, action)
-        let timer = Timer(timeInterval: Self.repeatDelay, repeats: false) { [weak self] _ in
+        let timer = Timer(firstAfter: Self.repeatDelay, repeats: false) { [weak self] _ in
             self?.startFastRepeat()
         }
         RunLoop.main.add(timer, forMode: .common)
@@ -203,7 +203,7 @@ public final class OnScreenKeyboardController {
     private func startFastRepeat() {
         guard repeating != nil else { return }
         fireRepeat()
-        let timer = Timer(timeInterval: Self.repeatInterval, repeats: true) { [weak self] _ in
+        let timer = Timer(firstAfter: Self.repeatInterval, repeats: true) { [weak self] _ in
             self?.fireRepeat()
         }
         RunLoop.main.add(timer, forMode: .common)

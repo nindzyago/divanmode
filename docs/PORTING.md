@@ -55,7 +55,8 @@ the end of `Package.swift`.
 - **Key codes.** Profiles store macOS virtual key codes (36 is Return). Translate them in your keyboard,
   so the same profile works on every system. ⌘ has no equivalent: Ctrl is usually what people expect.
 - **Main thread.** Deliver every callback on the main thread; the engine has no locks. Timers use
-  `RunLoop.main`, so a run loop must be spinning there.
+  `RunLoop.main`, so a run loop must be spinning there. Create them with `Timer(firstAfter:)`: the usual
+  initializer fires at once outside Apple systems.
 - **App IDs.** Profiles pick apps by `appBundleIDs`. Put the executable or desktop file name there.
 - **Text.** `typeText` types characters as they are, whatever keyboard layout is active.
 

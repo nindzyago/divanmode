@@ -22,3 +22,11 @@ public struct CGEventFlags: OptionSet {
 public typealias CFAbsoluteTime = Double
 func CFAbsoluteTimeGetCurrent() -> CFAbsoluteTime { Date().timeIntervalSinceReferenceDate }
 #endif
+
+extension Timer {
+    /// Same as `Timer(timeInterval:repeats:block:)` on Apple systems. Foundation on Linux and
+    /// Windows makes that one fire at once instead of after the interval.
+    convenience init(firstAfter interval: TimeInterval, repeats: Bool, block: @escaping @Sendable (Timer) -> Void) {
+        self.init(fire: Date().addingTimeInterval(interval), interval: interval, repeats: repeats, block: block)
+    }
+}

@@ -266,7 +266,7 @@ public final class AnalogHandler {
 
         // Single unified tick timer for ALL active sticks (mouse, scroll, wasd, arrows)
         if !sticks.isEmpty || touchpad != nil {
-            let timer = Timer(timeInterval: tickInterval, repeats: true) { [weak self] _ in
+            let timer = Timer(firstAfter: tickInterval, repeats: true) { [weak self] _ in
                 self?.tick()
             }
             timer.tolerance = 0

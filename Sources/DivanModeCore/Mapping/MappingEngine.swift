@@ -325,7 +325,7 @@ public final class MappingEngine {
         // A long-press action makes the button wait: only buttons that have one are delayed.
         if let longAction = binding.longPressAction {
             guard pressed, !wasHeld, pendingLongPresses[elementName] == nil else { return }
-            let timer = Timer(timeInterval: Double(Self.longPressMs) / 1000.0, repeats: false) { [weak self] _ in
+            let timer = Timer(firstAfter: Double(Self.longPressMs) / 1000.0, repeats: false) { [weak self] _ in
                 guard let self, self.pendingLongPresses[elementName] != nil else { return }
                 self.pendingLongPresses[elementName]?.fired = true
                 self.dispatch(longAction, pressed: true)
