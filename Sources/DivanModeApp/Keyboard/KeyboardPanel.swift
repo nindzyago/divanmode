@@ -25,15 +25,19 @@ final class KeyboardPanelController {
     /// Show, update or hide (nil) the keyboard.
     func update(_ keyboard: OnScreenKeyboard?) {
         guard let keyboard else {
-            panel?.orderOut(nil)
+            panel?.close()
+            panel = nil
             return
         }
         model.keyboard = keyboard
         if !isVisible { show() }
     }
 
+    /// A new panel every time: after a display change macOS can leave a hidden window on one
+    /// desktop despite `.canJoinAllSpaces`, and a reused panel then opens where nobody sees it.
     private func show() {
-        let panel = self.panel ?? makePanel()
+        panel?.close()
+        let panel = makePanel()
         self.panel = panel
         place(panel)
         panel.orderFrontRegardless()
@@ -46,9 +50,9 @@ final class KeyboardPanelController {
             backing: .buffered,
             defer: true
         )
-        panel.level = .statusBar
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.isFloatingPanel = true
+        panel.level = .statusBar  // after isFloatingPanel, which resets the level to .floating
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.hidesOnDeactivate = false
         panel.becomesKeyOnlyIfNeeded = true
         // The controller drives it; a mouse click would only risk taking focus.
