@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
 import CoreGraphics
+#endif
 
 /// All possible output actions that can be triggered by a gamepad input.
 public enum ActionConfig: Codable, Equatable {
@@ -11,7 +13,17 @@ public enum ActionConfig: Codable, Equatable {
     case shell(ShellAction)
     case profileSwitch(String)
     case layerToggle(String)
+    case system(SystemAction)
     case none
+
+    /// macOS features usually reached with a trackpad gesture or a special key.
+    public enum SystemAction: String, Codable, Equatable, CaseIterable {
+        case missionControl, appWindows, showDesktop, launchpad
+        case volumeUp, volumeDown, mute, playPause, nextTrack, previousTrack
+        case brightnessUp, brightnessDown, sleepDisplay, dictation
+        /// DivanMode's own keyboard on screen; `ActionDispatcher.onKeyboardToggle` opens and closes it.
+        case onScreenKeyboard
+    }
 
     public struct KeyPressAction: Codable, Equatable {
         public var keyCode: UInt16
@@ -66,13 +78,16 @@ public enum ActionConfig: Codable, Equatable {
 
     public struct MouseClickAction: Codable, Equatable {
         public var button: MouseButton
+        /// 2 for a double click; nil or 1 is a normal click that follows press and release.
+        public var clickCount: Int?
 
         public enum MouseButton: String, Codable, Equatable {
             case left, right, middle
         }
 
-        public init(button: MouseButton) {
+        public init(button: MouseButton, clickCount: Int? = nil) {
             self.button = button
+            self.clickCount = clickCount
         }
     }
 
@@ -137,7 +152,7 @@ public enum ActionConfig: Codable, Equatable {
     }
 
     private enum ActionType: String, Codable {
-        case keyPress, mouseClick, mouseMove, scroll, macro, shell, profileSwitch, layerToggle, none
+        case keyPress, mouseClick, mouseMove, scroll, macro, shell, profileSwitch, layerToggle, system, none
     }
 
     public init(from decoder: Decoder) throws {
@@ -163,6 +178,9 @@ public enum ActionConfig: Codable, Equatable {
         case .layerToggle:
             let singleContainer = try decoder.container(keyedBy: LayerToggleKeys.self)
             self = .layerToggle(try singleContainer.decode(String.self, forKey: .layerName))
+        case .system:
+            let systemContainer = try decoder.container(keyedBy: SystemKeys.self)
+            self = .system(try systemContainer.decode(SystemAction.self, forKey: .action))
         case .none:
             self = .none
         }
@@ -198,6 +216,10 @@ public enum ActionConfig: Codable, Equatable {
             try container.encode(ActionType.layerToggle, forKey: .type)
             var layerContainer = encoder.container(keyedBy: LayerToggleKeys.self)
             try layerContainer.encode(name, forKey: .layerName)
+        case .system(let action):
+            try container.encode(ActionType.system, forKey: .type)
+            var systemContainer = encoder.container(keyedBy: SystemKeys.self)
+            try systemContainer.encode(action, forKey: .action)
         case .none:
             try container.encode(ActionType.none, forKey: .type)
         }
@@ -205,4 +227,5 @@ public enum ActionConfig: Codable, Equatable {
 
     private enum ProfileSwitchKeys: String, CodingKey { case profileName }
     private enum LayerToggleKeys: String, CodingKey { case layerName }
+    private enum SystemKeys: String, CodingKey { case action }
 }

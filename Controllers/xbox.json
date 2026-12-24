@@ -1,0 +1,31 @@
+{
+  "id": "xbox",
+  "name": "Xbox Wireless Controller",
+  "family": "xbox",
+  "author": "nindzyago",
+  "tested": false,
+  "match": {
+    "names": [
+      "xbox"
+    ],
+    "categories": [
+      "Xbox One"
+    ]
+  },
+  "labels": {
+    "Button A": "A",
+    "Button B": "B",
+    "Button X": "X",
+    "Button Y": "Y",
+    "Left Shoulder": "LB",
+    "Right Shoulder": "RB",
+    "Left Trigger": "LT",
+    "Right Trigger": "RT",
+    "Left Thumbstick Button": "LS",
+    "Right Thumbstick Button": "RS",
+    "Button Menu": "Menu",
+    "Button Options": "View",
+    "Button Home": "Xbox",
+    "Button Share": "Share"
+  }
+}

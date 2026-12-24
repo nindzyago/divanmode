@@ -1,6 +1,8 @@
 import Foundation
 import Logging
+#if canImport(CoreGraphics)
 import CoreGraphics
+#endif
 
 /// Protocol for dispatching output actions, enabling testability.
 public protocol ActionDispatching {
@@ -41,7 +43,17 @@ public final class ActionDispatcher: ActionDispatching {
     /// Called when a layer toggle action is dispatched.
     public var onLayerToggle: ((_ layerName: String) -> Void)?
 
-    public init(keySimulator: KeySimulating, mouseSimulator: MouseSimulating) {
+    /// Called when the on-screen keyboard action is pressed.
+    public var onKeyboardToggle: (() -> Void)?
+
+    private let performSystemAction: (ActionConfig.SystemAction) -> Void
+
+    public init(
+        keySimulator: KeySimulating,
+        mouseSimulator: MouseSimulating,
+        performSystemAction: @escaping (ActionConfig.SystemAction) -> Void = Platform.current.perform
+    ) {
+        self.performSystemAction = performSystemAction
         self.keySimulator = keySimulator
         self.mouseSimulator = mouseSimulator
     }
@@ -61,7 +73,13 @@ public final class ActionDispatcher: ActionDispatching {
             }
 
         case .mouseClick(let clickAction):
-            try mouseSimulator.click(button: clickAction.button, down: pressed)
+            if (clickAction.clickCount ?? 1) > 1 {
+                if pressed {
+                    try mouseSimulator.multiClick(button: clickAction.button, count: clickAction.clickCount ?? 2)
+                }
+            } else {
+                try mouseSimulator.click(button: clickAction.button, down: pressed)
+            }
 
         case .mouseMove(let moveAction):
             if pressed {
@@ -91,6 +109,16 @@ public final class ActionDispatcher: ActionDispatching {
                 onLayerToggle?(name)
             }
 
+        case .system(.onScreenKeyboard):
+            if pressed {
+                onKeyboardToggle?()
+            }
+
+        case .system(let systemAction):
+            if pressed {
+                performSystemAction(systemAction)
+            }
+
         case .none:
             break
         }
@@ -117,6 +145,7 @@ public final class ActionDispatcher: ActionDispatching {
             try keySimulator.modifierChanged(code: code, flags: Self.modifierFlags(for: updatedCounts))
         }
         heldModifierCounts = updatedCounts
+        HeldModifiers.flags = heldModifierFlags
     }
 
     private func executeShell(_ action: ActionConfig.ShellAction) {

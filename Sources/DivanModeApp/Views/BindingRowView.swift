@@ -437,6 +437,7 @@ struct BindingRowView: View {
         case .shell(let action): return "Shell: \(action.command)"
         case .profileSwitch(let name): return "Profile: \(name)"
         case .layerToggle(let name): return "Layer: \(name)"
+        case .system(let action): return "System: \(action.rawValue)"
         case .none: return "None"
         }
     }

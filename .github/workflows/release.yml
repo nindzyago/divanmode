@@ -1,47 +1,61 @@
+# Publishes a release for every new version: a push to main whose Version.swift has no release yet
+# builds DivanMode.dmg and creates the tag v<version>. Other pushes publish nothing.
 name: Release
 
 on:
   push:
-    tags: ['v*']
+    branches: [main]
 
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   release:
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - name: Build app
+      - name: Which version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          swift build -c release
-          VERSION="${GITHUB_REF_NAME#v}"
-
-          # Create .app bundle
-          APP_DIR="DivanMode.app/Contents"
-          mkdir -p "$APP_DIR/MacOS" "$APP_DIR/Resources"
-          cp .build/release/DivanModeApp "$APP_DIR/MacOS/DivanMode"
-          cp Distribution/Info.plist "$APP_DIR/"
-          if [ -f Distribution/AppIcon.icns ]; then
-            cp Distribution/AppIcon.icns "$APP_DIR/Resources/"
+          version=$(sed -n 's/.*static let current = "\(.*\)".*/\1/p' Sources/DivanModeCore/Version.swift)
+          plist=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Distribution/Info.plist)
+          if [ -z "$version" ] || [ "$version" != "$plist" ]; then
+            echo "Version.swift says '$version', Info.plist says '$plist'"; exit 1
           fi
-          strip "$APP_DIR/MacOS/DivanMode"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" > /dev/null 2>&1; then
+            echo "v$version is already released"
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
 
-          # Create DMG with drag-to-Applications
-          DMG_DIR="/tmp/dmg-staging"
-          mkdir -p "$DMG_DIR"
-          cp -R DivanMode.app "$DMG_DIR/"
-          ln -s /Applications "$DMG_DIR/Applications"
-          hdiutil create -volname "DivanMode" \
-            -srcfolder "$DMG_DIR" \
-            -ov -format UDZO \
-            "DivanMode-${VERSION}.dmg"
+      - name: Test
+        if: steps.version.outputs.new == 'true'
+        run: swift test
 
-          echo "DMG=DivanMode-${VERSION}.dmg" >> "$GITHUB_ENV"
+      - name: Build for Intel and Apple silicon
+        if: steps.version.outputs.new == 'true'
+        run: |
+          swift build -c release --arch arm64 --arch x86_64 --product DivanModeApp
+          Scripts/bundle-app.sh .build/apple/Products/Release/DivanModeApp dmg/DivanMode.app
+          lipo -archs dmg/DivanMode.app/Contents/MacOS/DivanMode
+          codesign --force --sign - --entitlements Distribution/Entitlements/DivanMode.entitlements dmg/DivanMode.app
+          codesign --verify --deep --strict dmg/DivanMode.app
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname DivanMode -srcfolder dmg -ov -format UDZO DivanMode.dmg
 
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: ${{ env.DMG }}
-          generate_release_notes: true
+      # the file name never changes, so releases/latest/download/DivanMode.dmg is always the newest
+      - name: Publish
+        if: steps.version.outputs.new == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: gh release create "$TAG" DivanMode.dmg --title "$TAG" --target "$GITHUB_SHA" --notes "See [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/main/CHANGELOG.md)."

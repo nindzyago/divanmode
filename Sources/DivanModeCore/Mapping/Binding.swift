@@ -106,16 +106,22 @@ public struct BindingConfig: Codable, Equatable {
     public var action: ActionConfig
     public var holdBehavior: HoldBehavior?
     public var layer: String?
+    /// Long press: holding the button past `MappingEngine.longPressMs` does this instead
+    /// (pressed until the button is let go). A short press then fires `action` on release.
+    /// Single-button bindings only.
+    public var longPressAction: ActionConfig?
 
     public init(
         input: InputSpec,
         action: ActionConfig,
         holdBehavior: HoldBehavior? = nil,
-        layer: String? = nil
+        layer: String? = nil,
+        longPressAction: ActionConfig? = nil
     ) {
         self.input = input
         self.action = action
         self.holdBehavior = holdBehavior
         self.layer = layer
+        self.longPressAction = longPressAction
     }
 }

@@ -4,7 +4,7 @@
   "version": 1,
   "metadata": {
     "author": "DivanMode",
-    "description": "Default profile with common desktop navigation mappings"
+    "description": "Default profile: L1/R1 = Shift-Tab/Tab, L2/R2 = desktops"
   },
   "appBundleIDs": ["*"],
   "bindings": [
@@ -74,13 +74,13 @@
   "triggers": {
     "Left Trigger": {
       "mode": "digital",
-      "threshold": 0.3,
-      "action": { "type": "mouseClick", "button": "right" }
+      "threshold": 0.5,
+      "action": { "type": "keyPress", "keyCode": 123, "modifiers": ["control"], "key": "Left Arrow" }
     },
     "Right Trigger": {
       "mode": "digital",
-      "threshold": 0.3,
-      "action": { "type": "mouseClick", "button": "left" }
+      "threshold": 0.5,
+      "action": { "type": "keyPress", "keyCode": 124, "modifiers": ["control"], "key": "Right Arrow" }
     }
   }
 }

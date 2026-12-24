@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import ApplicationServices
 
@@ -13,8 +14,24 @@ public struct PermissionChecker {
     ///   System Settings > Privacy & Security > Accessibility.
     /// - Returns: Whether access is currently granted (the dialog is non-blocking).
     public static func checkAccessibility(prompt: Bool = false) -> Bool {
+        if AXIsProcessTrusted() { return true }
+        if prompt {
+            resetStaleEntry()
+        }
         let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: prompt] as CFDictionary
         return AXIsProcessTrustedWithOptions(options)
+    }
+
+    /// Ad-hoc rebuilds change the binary CDHash while leaving the old entry toggled ON in
+    /// System Settings. Resetting the stale TCC entry before prompting registers the current
+    /// binary so the toggle in System Settings actually applies to it.
+    private static func resetStaleEntry() {
+        guard let bundleID = Bundle.main.bundleIdentifier else { return }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+        process.arguments = ["reset", "Accessibility", bundleID]
+        try? process.run()
+        process.waitUntilExit()
     }
 
     /// Polls for accessibility permission grant, calling the handler when granted.
@@ -35,3 +52,4 @@ public struct PermissionChecker {
         }
     }
 }
+#endif

@@ -33,7 +33,7 @@ struct MenuBarView: View {
             Divider()
 
             HStack {
-                Text("DivanMode \(DivanModeVersion.current)")
+                Text("DivanMode \(DivanModeVersion.display)")
                     .font(.caption)
                     .foregroundStyle(.tertiary)
                 Spacer()
@@ -137,6 +137,7 @@ struct MenuBarView: View {
     private func open(_ id: String) {
         NSApp.activate(ignoringOtherApps: true)
         openWindow(id: id)
+        if id == "settings" { DispatchQueue.main.async { AppDelegate.bringSettingsToFront() } }
     }
 
     private var statusText: String {

@@ -31,7 +31,16 @@ final class AppViewModel: ObservableObject {
     @Published var pauseConfig = PauseConfig()
     @Published var launchAtLogin = false
 
-    private var service: JoyMapService?
+    private var service: JoyMapService? {
+        didSet {
+            // Each new service gets the panel; the old one closed its keyboard when it stopped.
+            service?.onKeyboardChange = { [weak self] keyboard in
+                self?.keyboardPanel.update(keyboard)
+            }
+            if service == nil { keyboardPanel.update(nil) }
+        }
+    }
+    private let keyboardPanel = KeyboardPanelController()
     private var controllerManager: ControllerManager?
     private var permissionTimer: Timer?
     private var displayTimer: Timer?
@@ -224,6 +233,8 @@ final class AppViewModel: ObservableObject {
     }
 
     func openAccessibilitySettings() {
+        _ = PermissionChecker.checkAccessibility(prompt: true)
+        recheckAccessibility()
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
             NSWorkspace.shared.open(url)
         }
@@ -231,6 +242,30 @@ final class AppViewModel: ObservableObject {
 
     func openConfigFolder() {
         NSWorkspace.shared.open(ConfigManager.defaultConfigDirectory.appendingPathComponent("profiles"))
+    }
+
+    /// Write a file describing the connected gamepad and show it in Finder, ready to be
+    /// corrected and sent as a pull request (docs/ADDING-A-GAMEPAD.md).
+    func createControllerFile() {
+        guard let handle = controllerManager?.connectedControllers.first else { return }
+        let directory = ControllerCatalog.userDirectory(configDirectory: ConfigManager.defaultConfigDirectory)
+        let template = ControllerDefinition.template(
+            vendorName: handle.vendorName, category: handle.productCategory,
+            elements: handle.availableElements, family: handle.controllerType
+        )
+        let file = directory.appendingPathComponent("\(template.id).json")
+        do {
+            // Never overwrite a file somebody has already edited
+            if !FileManager.default.fileExists(atPath: file.path) {
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+                try encoder.encode(template).write(to: file, options: .atomic)
+            }
+            NSWorkspace.shared.activateFileViewerSelecting([file])
+        } catch {
+            logger.error("Failed to write the gamepad file: \(error.localizedDescription)")
+        }
     }
 
     // MARK: - Settings
@@ -256,8 +291,91 @@ final class AppViewModel: ObservableObject {
         scheduleApply()
     }
 
+    func touchpadConfig() -> TouchpadConfig {
+        editableProfile?.touchpad ?? TouchpadConfig()
+    }
+
+    func setTouchpadConfig(_ config: TouchpadConfig) {
+        editableProfile?.touchpad = config
+        scheduleApply()
+    }
+
     func setPauseConfig(_ config: PauseConfig) {
         pauseConfig = config
+        scheduleApply()
+    }
+
+    // MARK: - Button assignments
+
+    /// Triggers live in `profile.triggers`, every other button in `profile.bindings`.
+    static let triggerElements: Set<String> = ["Left Trigger", "Right Trigger"]
+
+    /// What a controller button does in the edited profile (base layer only).
+    func action(for element: String) -> ActionConfig? {
+        guard let profile = editableProfile else { return nil }
+        if Self.triggerElements.contains(element) {
+            guard let trigger = profile.triggers[element], trigger.mode == .digital else { return nil }
+            return trigger.action
+        }
+        let action = profile.bindings.first { $0.layer == nil && $0.input == .single(element) }?.action
+        return action == ActionConfig.none ? nil : action
+    }
+
+    /// What holding the button does (base layer only). Triggers have no long press.
+    func longPressAction(for element: String) -> ActionConfig? {
+        editableProfile?.bindings.first { $0.layer == nil && $0.input == .single(element) }?.longPressAction
+    }
+
+    /// nil removes the long press; the button then fires on press again, as before.
+    func setLongPressAction(_ action: ActionConfig?, for element: String) {
+        guard var profile = editableProfile, !Self.triggerElements.contains(element) else { return }
+        let index = profile.bindings.firstIndex { $0.layer == nil && $0.input == .single(element) }
+        switch (action, index) {
+        case let (action?, index?):
+            profile.bindings[index].longPressAction = action
+        case let (action?, nil):
+            profile.bindings.append(BindingConfig(input: .single(element), action: .none, longPressAction: action))
+        case let (nil, index?):
+            if profile.bindings[index].action == .none {
+                profile.bindings.remove(at: index)
+            } else {
+                profile.bindings[index].longPressAction = nil
+            }
+        case (nil, nil):
+            break
+        }
+        editableProfile = profile
+        scheduleApply()
+    }
+
+    /// Assign an action to a button; nil removes the assignment.
+    func setAction(_ action: ActionConfig?, for element: String) {
+        guard var profile = editableProfile else { return }
+        if Self.triggerElements.contains(element) {
+            if let action {
+                var trigger = profile.triggers[element] ?? TriggerConfig(mode: .digital, threshold: 0.5)
+                trigger.mode = .digital
+                trigger.action = action
+                profile.triggers[element] = trigger
+            } else {
+                profile.triggers[element] = TriggerConfig(mode: .disabled)
+            }
+        } else {
+            let index = profile.bindings.firstIndex { $0.layer == nil && $0.input == .single(element) }
+            switch (action, index) {
+            case let (action?, index?): profile.bindings[index].action = action
+            case let (action?, nil): profile.bindings.append(BindingConfig(input: .single(element), action: action))
+            case let (nil, index?):
+                // Keep the binding while it still has a long press
+                if profile.bindings[index].longPressAction != nil {
+                    profile.bindings[index].action = .none
+                } else {
+                    profile.bindings.remove(at: index)
+                }
+            case (nil, nil): break
+            }
+        }
+        editableProfile = profile
         scheduleApply()
     }
 
@@ -308,8 +426,21 @@ final class AppViewModel: ObservableObject {
             if !contents.filter({ $0.hasSuffix(".json") }).isEmpty { return }
         }
 
-        // Create a default profile
+        // The TV profile that ships with the app; the one built in code below only stands in
+        // when the app runs without its bundle (swift run).
         let store = ProfileStore(configDirectory: configDir)
+        if let bundled = Bundle.main.url(forResource: "tv", withExtension: "json") {
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            do {
+                try store.save(decoder.decode(Profile.self, from: Data(contentsOf: bundled)))
+                logger.info("Installed the TV profile")
+                return
+            } catch {
+                logger.error("Bundled TV profile: \(error.localizedDescription)")
+            }
+        }
+
         let defaultProfile = Profile(
             name: "default",
             metadata: ProfileMetadata(author: "DivanMode", description: "Default profile with common desktop navigation mappings"),
@@ -319,6 +450,8 @@ final class AppViewModel: ObservableObject {
                 BindingConfig(input: .single("Button B"), action: .keyPress(.init(keyCode: 53, key: "Escape"))),
                 BindingConfig(input: .single("Button X"), action: .keyPress(.init(keyCode: 49, key: "Space"))),
                 BindingConfig(input: .single("Button Y"), action: .keyPress(.init(keyCode: 48, key: "Tab"))),
+                BindingConfig(input: .single("Left Shoulder"), action: .keyPress(.init(keyCode: 48, modifiers: [.shift], key: "Tab"))),
+                BindingConfig(input: .single("Right Shoulder"), action: .keyPress(.init(keyCode: 48, key: "Tab"))),
                 BindingConfig(input: .single("Direction Pad Up"), action: .keyPress(.init(keyCode: 126, key: "Up Arrow"))),
                 BindingConfig(input: .single("Direction Pad Down"), action: .keyPress(.init(keyCode: 125, key: "Down Arrow"))),
                 BindingConfig(input: .single("Direction Pad Left"), action: .keyPress(.init(keyCode: 123, key: "Left Arrow"))),
@@ -329,8 +462,9 @@ final class AppViewModel: ObservableObject {
                 "Right Thumbstick": StickConfig(mode: .mouse, deadzone: 0.10, responseCurve: ResponseCurveConfig(type: .quadratic), sensitivity: 1.5),
             ],
             triggers: [
-                "Left Trigger": TriggerConfig(mode: .digital, action: .mouseClick(.init(button: .right))),
-                "Right Trigger": TriggerConfig(mode: .digital, action: .mouseClick(.init(button: .left))),
+                // Ctrl-Left/Right: the system "Move left/right a space" shortcuts
+                "Left Trigger": TriggerConfig(mode: .digital, threshold: 0.5, action: .keyPress(.init(keyCode: 123, modifiers: [.control], key: "Left Arrow"))),
+                "Right Trigger": TriggerConfig(mode: .digital, threshold: 0.5, action: .keyPress(.init(keyCode: 124, modifiers: [.control], key: "Right Arrow"))),
             ]
         )
         try? store.save(defaultProfile)
@@ -358,17 +492,21 @@ final class AppViewModel: ObservableObject {
     }
 
     private func startControllerMonitoring() {
-        let manager = ControllerManager(enableBackgroundMonitoring: false)
+        let manager = ControllerManager(
+            enableBackgroundMonitoring: false,
+            definitions: ControllerCatalog.load(configDirectory: ConfigManager.defaultConfigDirectory)
+        )
         self.controllerManager = manager
 
         manager.onControllerConnected = { [weak self] handle in
             Task { @MainActor in
                 self?.controllers.append(ControllerInfo(
                     id: handle.id,
-                    name: handle.vendorName,
+                    name: handle.displayName,
                     type: handle.controllerType.rawValue,
                     elementCount: handle.availableElements.count
                 ))
+                ControllerLabels.shared.byElement = handle.definition?.labels ?? [:]
             }
         }
 
@@ -378,6 +516,8 @@ final class AppViewModel: ObservableObject {
                 if let index = self.controllers.firstIndex(where: { $0.id == handle.id }) {
                     self.controllers.remove(at: index)
                 }
+                ControllerLabels.shared.byElement =
+                    self.controllerManager?.connectedControllers.first?.definition?.labels ?? [:]
             }
         }
 
@@ -389,7 +529,8 @@ final class AppViewModel: ObservableObject {
                     self.inputBuffer[elementName] = value
                     self.inputDirty = true
                 }
-                if value > 0.5, !elementName.hasSuffix("Axis") {
+                // Touchpad finger positions also arrive as direction "buttons"; they are not presses
+                if value > 0.5, !elementName.hasSuffix("Axis"), elementName == "Touchpad Button" || !elementName.hasPrefix("Touchpad ") {
                     self.pendingLastPressed = elementName
                 }
 

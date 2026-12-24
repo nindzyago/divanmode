@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import CoreGraphics
 import Logging
@@ -5,24 +6,8 @@ import Logging
 /// Watches for situations where macOS handles the controller itself (Launchpad,
 /// the ⌘-Tab switcher, Mission Control) or the frontmost app is excluded, so the
 /// service can stop mapping and not fight the system's own navigation.
-public final class PauseMonitor {
-    public enum Reason: Equatable, CustomStringConvertible {
-        case excludedApp(String)
-        case launchpad
-        case appSwitcher
-        case homeButton
-        case missionControl
-
-        public var description: String {
-            switch self {
-            case .excludedApp(let bundleID): return "app \(bundleID)"
-            case .launchpad: return "Launchpad"
-            case .appSwitcher: return "App Switcher"
-            case .homeButton: return "PS button"
-            case .missionControl: return "Mission Control"
-            }
-        }
-    }
+public final class PauseMonitor: PauseMonitoring {
+    public typealias Reason = PauseReason
 
     public var onChange: ((Reason?) -> Void)?
     public private(set) var reason: Reason?
@@ -34,6 +19,12 @@ public final class PauseMonitor {
     /// While the PS / Home button is held (and briefly after), macOS shows its own switcher.
     private var homeButtonPauseUntil = Date.distantPast
     private let logger = Logger(label: "com.divanmode.pause")
+    /// The window list is a synchronous round trip to the window server that can take tens
+    /// of milliseconds when it is busy. Asked on the main thread five times a second, it
+    /// delayed the stick tick that moves the cursor, so it is queried here instead.
+    private let windowQueue = DispatchQueue(label: "com.divanmode.pause.windows", qos: .utility)
+    private var dockOverlay: Reason?
+    private var overlayQueryInFlight = false
 
     public init(config: PauseConfig = PauseConfig()) {
         self.config = config
@@ -47,11 +38,11 @@ public final class PauseMonitor {
     public func start() {
         stop()
         let timer = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in
-            self?.evaluate()
+            self?.refreshOverlay()
         }
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
-        evaluate()
+        refreshOverlay()
     }
 
     /// Holding PS opens macOS's app switcher, which the controller then drives itself.
@@ -68,12 +59,26 @@ public final class PauseMonitor {
 
     // MARK: - Private
 
+    private func refreshOverlay() {
+        guard !overlayQueryInFlight else { return }
+        overlayQueryInFlight = true
+        windowQueue.async { [weak self] in
+            guard let self else { return }
+            let overlay = self.visibleDockOverlay()
+            DispatchQueue.main.async {
+                self.overlayQueryInFlight = false
+                self.dockOverlay = overlay
+                self.evaluate()
+            }
+        }
+    }
+
     private func evaluate() {
         var newReason: Reason?
         if let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
            config.excludedBundleIDs.contains(bundleID) {
             newReason = .excludedApp(bundleID)
-        } else if let overlay = visibleDockOverlay(), isEnabled(overlay) {
+        } else if let overlay = dockOverlay, isEnabled(overlay) {
             newReason = overlay
         } else if Date() < homeButtonPauseUntil, isEnabled(.homeButton) {
             newReason = .homeButton
@@ -151,3 +156,4 @@ public final class PauseMonitor {
         return found
     }
 }
+#endif

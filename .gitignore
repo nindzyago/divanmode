@@ -11,3 +11,9 @@ DerivedData/
 *.zip
 .claude/plans/
 /.build-clt
+__pycache__/
+
+# Working notes of the maintainer, kept locally
+/plan
+/log
+/docs/decisions.md

@@ -80,6 +80,7 @@ struct TriggerConfigView: View {
         case .shell:          return "Shell"
         case .profileSwitch:  return "Profile Switch"
         case .layerToggle:    return "Layer Toggle"
+        case .system:         return "System"
         case .none:           return "None"
         }
     }

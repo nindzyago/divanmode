@@ -140,9 +140,10 @@ struct LabeledSlider: View {
 /// PlayStation-style glyph chip for a controller element, e.g. ✕ or L1.
 struct ButtonGlyph: View {
     let element: String
+    @ObservedObject private var labels = ControllerLabels.shared
 
     var body: some View {
-        let info = ControllerNames.glyph(for: element)
+        let info = labels.byElement[element].map { (text: $0, color: Color.secondary) } ?? ControllerNames.glyph(for: element)
         Text(info.text)
             .font(.system(size: info.text.count > 2 ? 10 : 12, weight: .bold, design: .rounded))
             .foregroundStyle(info.color)
@@ -153,6 +154,13 @@ struct ButtonGlyph: View {
                     .fill(info.color.opacity(0.12))
             )
     }
+}
+
+/// What is printed on the connected gamepad's buttons, from its file in Controllers/.
+/// Empty for PlayStation gamepads, whose names are the default.
+final class ControllerLabels: ObservableObject {
+    static let shared = ControllerLabels()
+    @Published var byElement: [String: String] = [:]
 }
 
 /// Human names for GameController element names as seen on a DualShock / DualSense.
@@ -171,6 +179,7 @@ enum ControllerNames {
         case "Button Options": return ("SHR", .secondary)
         case "Button Home": return ("PS", .secondary)
         case "Touchpad Button": return ("TP", .secondary)
+        case _ where element.hasPrefix("Touchpad "): return ("TP", .secondary)
         case "Left Thumbstick Button": return ("L3", .secondary)
         case "Right Thumbstick Button": return ("R3", .secondary)
         case "Direction Pad Up": return ("↑", .secondary)
@@ -202,11 +211,19 @@ enum ControllerNames {
         case "Down Arrow": return "Стрелка ↓"
         case "Left Arrow": return "Стрелка ←"
         case "Right Arrow": return "Стрелка →"
+        case "Delete": return "⌫"
+        case "Forward Delete": return "⌦"
+        case "Command", "Right Command": return "⌘"
+        case "Option", "Right Option": return "⌥"
+        case "Control", "Right Control": return "⌃"
+        case "Shift", "Right Shift": return "⇧"
+        case "Page Up": return "Page Up"
         default: return key
         }
     }
 
     static func name(for element: String) -> String {
+        if let label = ControllerLabels.shared.byElement[element] { return label }
         switch element {
         case "Button A": return "Крестик"
         case "Button B": return "Кружок"
@@ -220,6 +237,13 @@ enum ControllerNames {
         case "Button Options": return "Share"
         case "Button Home": return "PS"
         case "Touchpad Button": return "Тачпад"
+        case "Touchpad pinchOut": return "Разведение пальцев"
+        case "Touchpad pinchIn": return "Сведение пальцев"
+        case "Touchpad swipeLeft": return "Смахивание двумя пальцами влево"
+        case "Touchpad swipeRight": return "Смахивание двумя пальцами вправо"
+        case "Touchpad twoFingerClick": return "Нажатие двумя пальцами"
+        case "Left Thumbstick Button": return "Нажатие левого стика"
+        case "Right Thumbstick Button": return "Нажатие правого стика"
         case "Direction Pad Up": return "Крестовина вверх"
         case "Direction Pad Down": return "Крестовина вниз"
         case "Direction Pad Left": return "Крестовина влево"

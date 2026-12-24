@@ -1,16 +1,7 @@
+#if os(macOS)
 import Foundation
 import GameController
 import Logging
-
-/// Protocol for controller management, enabling testability.
-public protocol ControllerManaging: AnyObject {
-    var connectedControllers: [ControllerHandle] { get }
-    var onControllerConnected: ((ControllerHandle) -> Void)? { get set }
-    var onControllerDisconnected: ((ControllerHandle) -> Void)? { get set }
-    var onInputChanged: ((ControllerHandle, String, Float) -> Void)? { get set }
-    func startMonitoring()
-    func stopMonitoring()
-}
 
 /// GameController allows only one `valueChangedHandler` per gamepad, so a second
 /// ControllerManager (service, input monitor, test window) used to silently steal input
@@ -26,10 +17,32 @@ private enum GamepadInputFanout {
             guard let current = handlers[ObjectIdentifier(gamepad)] else { return }
             for handler in current.values { handler(gamepad, element) }
         }
+        // Finger movement on the touchpad never reaches the gamepad's handler (only its
+        // click does), so listen to the touch surfaces themselves.
+        for touchpad in touchSurfaces(of: gamepad) {
+            touchpad.valueChangedHandler = { [weak gamepad] touchpad, _, _ in
+                guard let gamepad, let current = handlers[ObjectIdentifier(gamepad)] else { return }
+                for handler in current.values { handler(gamepad, touchpad) }
+            }
+        }
+    }
+
+    private static func touchSurfaces(of gamepad: GCExtendedGamepad) -> [GCControllerDirectionPad] {
+        if let dualSense = gamepad as? GCDualSenseGamepad {
+            return [dualSense.touchpadPrimary, dualSense.touchpadSecondary]
+        }
+        if let dualShock = gamepad as? GCDualShockGamepad {
+            return [dualShock.touchpadPrimary, dualShock.touchpadSecondary]
+        }
+        return []
     }
 
     static func remove(token: UUID) {
         for key in handlers.keys { handlers[key]?[token] = nil }
+    }
+
+    static func remove(token: UUID, for gamepad: GCExtendedGamepad) {
+        handlers[ObjectIdentifier(gamepad)]?[token] = nil
     }
 }
 
@@ -47,7 +60,10 @@ public final class ControllerManager: ControllerManaging {
     private let enableBackgroundMonitoring: Bool
     private let fanoutToken = UUID()
 
-    public init(enableBackgroundMonitoring: Bool = true) {
+    private let definitions: [ControllerDefinition]
+
+    public init(enableBackgroundMonitoring: Bool = true, definitions: [ControllerDefinition] = []) {
+        self.definitions = definitions
         self.enableBackgroundMonitoring = enableBackgroundMonitoring
     }
 
@@ -79,6 +95,8 @@ public final class ControllerManager: ControllerManaging {
             self?.controllerDisconnected(controller)
         }
 
+        FullReportEnabler.start()
+
         // Handle controllers already connected at launch
         for controller in GCController.controllers() {
             controllerConnected(controller)
@@ -109,12 +127,10 @@ public final class ControllerManager: ControllerManaging {
             return
         }
 
-        // Enable background event monitoring after first connection
-        if enableBackgroundMonitoring {
-            GCController.shouldMonitorBackgroundEvents = true
-        }
+        // Enable background event monitoring immediately
+        GCController.shouldMonitorBackgroundEvents = true
 
-        let handle = ControllerHandle(controller: controller)
+        let handle = ControllerHandle(controller: controller, definitions: definitions)
         connectedControllers.append(handle)
         configureInputHandlers(for: handle)
 
@@ -128,6 +144,9 @@ public final class ControllerManager: ControllerManaging {
         }
 
         let handle = connectedControllers.remove(at: index)
+        if let gamepad = controller.extendedGamepad {
+            GamepadInputFanout.remove(token: fanoutToken, for: gamepad)
+        }
         logger.info("Controller disconnected: \(handle.vendorName)")
         onControllerDisconnected?(handle)
     }
@@ -142,7 +161,7 @@ public final class ControllerManager: ControllerManaging {
         var elementNameTable: [ObjectIdentifier: String] = [:]
         if let profile = handle.controller?.physicalInputProfile {
             for (name, element) in profile.elements {
-                elementNameTable[ObjectIdentifier(element)] = name
+                elementNameTable[ObjectIdentifier(element)] = handle.definition?.rename?[name] ?? name
             }
         }
 
@@ -179,3 +198,4 @@ public final class ControllerManager: ControllerManaging {
         onInputChanged?(handle, "\(name) Y Axis", dpad.yAxis.value)
     }
 }
+#endif

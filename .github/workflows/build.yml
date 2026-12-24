@@ -1,26 +1,33 @@
-name: Build & Test
+name: Build
 
 on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
-  build:
-    runs-on: macos-14
+  configs:
+    name: Gamepad files and profiles
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+      - run: python3 Scripts/check-configs.py
 
-      - name: Cache SPM dependencies
-        uses: actions/cache@v4
-        with:
-          path: .build
-          key: ${{ runner.os }}-spm-${{ hashFiles('Package.resolved') }}
-          restore-keys: ${{ runner.os }}-spm-
+  macos:
+    name: macOS app
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v5
+      - run: swift test
+      - run: make app
 
-      - name: Build
-        run: swift build -c debug
-
-      - name: Test
-        run: swift test
+  linux:
+    name: Core on Linux
+    runs-on: ubuntu-latest
+    container: swift:5.10-jammy
+    steps:
+      - uses: actions/checkout@v5
+      - run: swift test

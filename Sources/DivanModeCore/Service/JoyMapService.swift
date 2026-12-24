@@ -7,30 +7,36 @@ public final class JoyMapService {
 
     private let configManager: ConfigManager
     private let profileStore: ProfileStore
-    private let controllerManager: ControllerManager
-    private let focusedAppMonitor: FocusedAppMonitor
+    private let controllerManager: ControllerManaging
+    private let focusedAppMonitor: FocusedAppMonitoring
     private let profileResolver: ProfileResolver
     private let mappingEngine: MappingEngine
     private let analogHandler: AnalogHandler
-    private let pauseMonitor = PauseMonitor()
+    private let keyboardRouter: KeyboardInputRouter
+    private let pauseMonitor: PauseMonitoring
+    private let platform: PlatformBackend
+    private var napActivity: Any?
     private let logger = Logger(label: "com.divanmode.service")
 
     private var config: GlobalConfig
     private var autoSwitchEnabled = true
 
-    public init(configDirectory: URL? = nil) throws {
+    public init(configDirectory: URL? = nil, platform: PlatformBackend = Platform.current) throws {
+        self.platform = platform
         let configDir = configDirectory ?? ConfigManager.defaultConfigDirectory
         self.configManager = ConfigManager(configDirectory: configDir)
         self.profileStore = ProfileStore(configDirectory: configDir)
-        self.controllerManager = ControllerManager()
-        self.focusedAppMonitor = FocusedAppMonitor()
+        self.controllerManager = platform.makeControllerManager(definitions: ControllerCatalog.load(configDirectory: configDir))
+        self.focusedAppMonitor = platform.makeFocusedAppMonitor()
+        self.pauseMonitor = platform.makePauseMonitor()
         self.profileResolver = ProfileResolver()
 
-        let keySimulator = KeySimulator()
-        let mouseSimulator = MouseSimulator()
+        let keySimulator = platform.makeKeyboard()
+        let mouseSimulator = platform.makeMouse()
         let actionDispatcher = ActionDispatcher(
             keySimulator: keySimulator,
-            mouseSimulator: mouseSimulator
+            mouseSimulator: mouseSimulator,
+            performSystemAction: platform.perform
         )
         self.analogHandler = AnalogHandler(
             mouseSimulator: mouseSimulator,
@@ -42,6 +48,20 @@ public final class JoyMapService {
 
         self.config = try configManager.load()
         self.status = ServiceStatus()
+        self.keyboardRouter = KeyboardInputRouter(
+            keyboard: OnScreenKeyboardController(
+                output: keySimulator,
+                language: config.keyboard?.lastLayout ?? .russian
+            ),
+            mappingEngine: mappingEngine,
+            analogHandler: analogHandler
+        )
+        actionDispatcher.onKeyboardToggle = { [weak self] in
+            self?.keyboardRouter.requestToggle()
+        }
+        keyboardRouter.keyboard.onLanguageChanged = { [weak self] language in
+            self?.rememberKeyboardLanguage(language)
+        }
         self.mappingEngine.onProfileSwitchRequested = { [weak self] name in
             self?.switchToProfile(named: name, source: "binding")
         }
@@ -51,7 +71,7 @@ public final class JoyMapService {
         self.autoSwitchEnabled = autoSwitch
 
         // Check accessibility
-        let hasAccess = PermissionChecker.checkAccessibility(prompt: false)
+        let hasAccess = platform.canSendInput()
         status.accessibilityGranted = hasAccess
         if !hasAccess {
             logger.warning("Accessibility permission not granted. Key simulation will not work until granted.")
@@ -92,7 +112,7 @@ public final class JoyMapService {
                 self.pauseMonitor.setHomeButtonHeld(value > 0.5)
             }
             guard self.status.pauseReason == nil else { return }
-            self.mappingEngine.handleInput(elementName: elementName, value: value, from: handle)
+            self.keyboardRouter.handleInput(elementName: elementName, value: value, from: handle)
         }
 
         // Stand aside while macOS navigates with the controller itself
@@ -113,19 +133,47 @@ public final class JoyMapService {
         // Start controller monitoring
         controllerManager.startMonitoring()
 
+        // A menu bar app with no window on screen is a prime App Nap candidate: macOS then
+        // stretches its timers and the stick tick that moves the cursor stalls for a while.
+        if napActivity == nil {
+            napActivity = platform.beginLowLatencyActivity()
+        }
+
         status.isRunning = true
         status.focusedApp = focusedAppMonitor.currentApp
         logger.info("DivanMode service started")
     }
 
     public func stop() {
+        keyboardRouter.closeKeyboard(forgetHeld: true)
         pauseMonitor.stop()
         analogHandler.stop()
         mappingEngine.releaseAllHeldKeys()
         controllerManager.stopMonitoring()
         focusedAppMonitor.stopMonitoring()
+        if let napActivity { platform.endLowLatencyActivity(napActivity) }
+        napActivity = nil
         status.isRunning = false
         logger.info("DivanMode service stopped")
+    }
+
+    // MARK: - On-screen keyboard
+
+    /// What the keyboard panel should show; nil when it is closed. Main thread.
+    public var onKeyboardChange: ((OnScreenKeyboard?) -> Void)? {
+        get { keyboardRouter.keyboard.onChange }
+        set { keyboardRouter.keyboard.onChange = newValue }
+    }
+
+    public var isKeyboardOpen: Bool { keyboardRouter.isKeyboardOpen }
+
+    private func rememberKeyboardLanguage(_ language: KeyboardLanguage) {
+        config.keyboard = KeyboardConfig(lastLayout: language)
+        do {
+            try configManager.save(config)
+        } catch {
+            logger.error("Failed to remember keyboard language: \(error)")
+        }
     }
 
     // MARK: - Profile Activation
@@ -169,9 +217,12 @@ public final class JoyMapService {
         )
         logger.info("Controller connected: \(handle.vendorName)")
 
-        // Re-resolve profile with new controller
+        // Re-resolve profile with new controller, or ensure current profile is configured
         if let app = focusedAppMonitor.currentApp,
            let profile = profileResolver.resolve(forApp: app, controller: handle) {
+            activateProfile(profile)
+        } else if let activeName = status.activeProfileName,
+                  let profile = try? profileStore.load(name: activeName) {
             activateProfile(profile)
         }
     }
@@ -180,14 +231,16 @@ public final class JoyMapService {
         if let index = status.connectedControllers.firstIndex(where: { $0.id == handle.id }) {
             status.connectedControllers.remove(at: index)
         }
+        keyboardRouter.closeKeyboard(forgetHeld: true)
         analogHandler.releaseAllHeldInputs()
         mappingEngine.releaseAllHeldKeys()
         logger.info("Controller disconnected: \(handle.vendorName)")
     }
 
-    private func onPauseChanged(_ reason: PauseMonitor.Reason?) {
+    private func onPauseChanged(_ reason: PauseReason?) {
         status.pauseReason = reason?.description
         if reason != nil {
+            keyboardRouter.closeKeyboard(forgetHeld: true)
             analogHandler.releaseAllHeldInputs()
             mappingEngine.releaseAllHeldKeys()
         }
