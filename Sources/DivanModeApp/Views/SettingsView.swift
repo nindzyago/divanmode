@@ -958,6 +958,12 @@ struct GeneralPage: View {
                            detail: "~/.config/divanmode/profiles") {
                     Button("Показать") { viewModel.openConfigFolder() }
                 }
+                Divider()
+                SettingRow(symbol: "gamecontroller.fill", color: .indigo, title: "Файл геймпада",
+                           detail: "Описание подключённого геймпада: поправьте и пришлите на GitHub") {
+                    Button("Создать") { viewModel.createControllerFile() }
+                        .disabled(viewModel.controllers.isEmpty)
+                }
             }
         }
 

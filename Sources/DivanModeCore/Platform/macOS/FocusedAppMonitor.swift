@@ -1,14 +1,7 @@
+#if os(macOS)
 import Foundation
 import AppKit
 import Logging
-
-/// Protocol for monitoring the frontmost application.
-public protocol FocusedAppMonitoring: AnyObject {
-    var currentApp: AppIdentifier? { get }
-    var onAppChanged: ((AppIdentifier) -> Void)? { get set }
-    func startMonitoring()
-    func stopMonitoring()
-}
 
 /// Monitors which application is currently focused using NSWorkspace notifications.
 public final class FocusedAppMonitor: FocusedAppMonitoring {
@@ -57,3 +50,4 @@ public final class FocusedAppMonitor: FocusedAppMonitoring {
         logger.info("App focus monitoring stopped")
     }
 }
+#endif

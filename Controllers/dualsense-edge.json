@@ -1,0 +1,18 @@
+{
+  "id": "dualsense-edge",
+  "name": "DualSense Edge",
+  "family": "dualSense",
+  "author": "nindzyago",
+  "tested": false,
+  "match": {
+    "names": [
+      "dualsense edge"
+    ],
+    "categories": [
+      "DualSense Edge"
+    ]
+  },
+  "labels": {
+    "Button Options": "Create"
+  }
+}

@@ -1,14 +1,7 @@
+#if os(macOS)
 import AppKit
 import Foundation
 import CoreGraphics
-
-/// Protocol for keyboard event simulation, enabling testability.
-public protocol KeySimulating {
-    func pressKey(code: UInt16, flags: CGEventFlags) throws
-    func releaseKey(code: UInt16, flags: CGEventFlags) throws
-    func tapKey(code: UInt16, flags: CGEventFlags, holdMs: Int?) throws
-    func modifierChanged(code: UInt16, flags: CGEventFlags) throws
-}
 
 /// Simulates keyboard events using CGEvent.
 public final class KeySimulator: KeySimulating {
@@ -94,23 +87,6 @@ extension KeySimulator: KeyboardOutput {
 }
 
 /// Simulates mouse events using CGEvent.
-public protocol MouseSimulating {
-    func moveMouse(dx: Double, dy: Double) throws
-    func click(button: ActionConfig.MouseClickAction.MouseButton, down: Bool) throws
-    func scroll(dx: Double, dy: Double) throws
-    /// A complete double (or triple) click at the cursor, sent on a single press.
-    func multiClick(button: ActionConfig.MouseClickAction.MouseButton, count: Int) throws
-}
-
-public extension MouseSimulating {
-    func multiClick(button: ActionConfig.MouseClickAction.MouseButton, count: Int) throws {
-        for _ in 0..<count {
-            try click(button: button, down: true)
-            try click(button: button, down: false)
-        }
-    }
-}
-
 public final class MouseSimulator: MouseSimulating {
     private let eventSource: CGEventSource?
     /// Sub-pixel position from the previous move, so slow stick movement accumulates.
@@ -272,26 +248,4 @@ public final class MouseSimulator: MouseSimulating {
         event.post(tap: .cghidEventTap)
     }
 }
-
-/// Modifiers DivanMode itself holds down for a bare-modifier binding ("Hold ⌘").
-///
-/// Mouse events get exactly these flags. Left to inherit them from the event source, they
-/// pick up modifier state left behind by posted shortcuts: after ⌃← or ⌃→ (switch desktops)
-/// the source could still report ⌃, and macOS turns a ⌃-click into a right click.
-public enum HeldModifiers {
-    public static var flags: CGEventFlags = []
-}
-
-public enum SimulationError: Error, CustomStringConvertible {
-    case eventCreationFailed
-    case accessibilityNotGranted
-
-    public var description: String {
-        switch self {
-        case .eventCreationFailed:
-            return "Failed to create CGEvent"
-        case .accessibilityNotGranted:
-            return "Accessibility permission not granted. Go to System Settings > Privacy & Security > Accessibility"
-        }
-    }
-}
+#endif

@@ -1,16 +1,7 @@
+#if os(macOS)
 import Foundation
 import GameController
 import Logging
-
-/// Protocol for controller management, enabling testability.
-public protocol ControllerManaging: AnyObject {
-    var connectedControllers: [ControllerHandle] { get }
-    var onControllerConnected: ((ControllerHandle) -> Void)? { get set }
-    var onControllerDisconnected: ((ControllerHandle) -> Void)? { get set }
-    var onInputChanged: ((ControllerHandle, String, Float) -> Void)? { get set }
-    func startMonitoring()
-    func stopMonitoring()
-}
 
 /// GameController allows only one `valueChangedHandler` per gamepad, so a second
 /// ControllerManager (service, input monitor, test window) used to silently steal input
@@ -69,7 +60,10 @@ public final class ControllerManager: ControllerManaging {
     private let enableBackgroundMonitoring: Bool
     private let fanoutToken = UUID()
 
-    public init(enableBackgroundMonitoring: Bool = true) {
+    private let definitions: [ControllerDefinition]
+
+    public init(enableBackgroundMonitoring: Bool = true, definitions: [ControllerDefinition] = []) {
+        self.definitions = definitions
         self.enableBackgroundMonitoring = enableBackgroundMonitoring
     }
 
@@ -136,7 +130,7 @@ public final class ControllerManager: ControllerManaging {
         // Enable background event monitoring immediately
         GCController.shouldMonitorBackgroundEvents = true
 
-        let handle = ControllerHandle(controller: controller)
+        let handle = ControllerHandle(controller: controller, definitions: definitions)
         connectedControllers.append(handle)
         configureInputHandlers(for: handle)
 
@@ -167,7 +161,7 @@ public final class ControllerManager: ControllerManaging {
         var elementNameTable: [ObjectIdentifier: String] = [:]
         if let profile = handle.controller?.physicalInputProfile {
             for (name, element) in profile.elements {
-                elementNameTable[ObjectIdentifier(element)] = name
+                elementNameTable[ObjectIdentifier(element)] = handle.definition?.rename?[name] ?? name
             }
         }
 
@@ -204,3 +198,4 @@ public final class ControllerManager: ControllerManaging {
         onInputChanged?(handle, "\(name) Y Axis", dpad.yAxis.value)
     }
 }
+#endif

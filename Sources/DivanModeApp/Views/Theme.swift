@@ -140,9 +140,10 @@ struct LabeledSlider: View {
 /// PlayStation-style glyph chip for a controller element, e.g. ✕ or L1.
 struct ButtonGlyph: View {
     let element: String
+    @ObservedObject private var labels = ControllerLabels.shared
 
     var body: some View {
-        let info = ControllerNames.glyph(for: element)
+        let info = labels.byElement[element].map { (text: $0, color: Color.secondary) } ?? ControllerNames.glyph(for: element)
         Text(info.text)
             .font(.system(size: info.text.count > 2 ? 10 : 12, weight: .bold, design: .rounded))
             .foregroundStyle(info.color)
@@ -153,6 +154,13 @@ struct ButtonGlyph: View {
                     .fill(info.color.opacity(0.12))
             )
     }
+}
+
+/// What is printed on the connected gamepad's buttons, from its file in Controllers/.
+/// Empty for PlayStation gamepads, whose names are the default.
+final class ControllerLabels: ObservableObject {
+    static let shared = ControllerLabels()
+    @Published var byElement: [String: String] = [:]
 }
 
 /// Human names for GameController element names as seen on a DualShock / DualSense.
@@ -215,6 +223,7 @@ enum ControllerNames {
     }
 
     static func name(for element: String) -> String {
+        if let label = ControllerLabels.shared.byElement[element] { return label }
         switch element {
         case "Button A": return "Крестик"
         case "Button B": return "Кружок"

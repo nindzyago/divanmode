@@ -1,6 +1,8 @@
 import Foundation
 import Logging
+#if canImport(CoreGraphics)
 import CoreGraphics
+#endif
 
 /// Protocol for dispatching output actions, enabling testability.
 public protocol ActionDispatching {
@@ -44,7 +46,14 @@ public final class ActionDispatcher: ActionDispatching {
     /// Called when the on-screen keyboard action is pressed.
     public var onKeyboardToggle: (() -> Void)?
 
-    public init(keySimulator: KeySimulating, mouseSimulator: MouseSimulating) {
+    private let performSystemAction: (ActionConfig.SystemAction) -> Void
+
+    public init(
+        keySimulator: KeySimulating,
+        mouseSimulator: MouseSimulating,
+        performSystemAction: @escaping (ActionConfig.SystemAction) -> Void = Platform.current.perform
+    ) {
+        self.performSystemAction = performSystemAction
         self.keySimulator = keySimulator
         self.mouseSimulator = mouseSimulator
     }
@@ -107,7 +116,7 @@ public final class ActionDispatcher: ActionDispatching {
 
         case .system(let systemAction):
             if pressed {
-                SystemActionRunner.perform(systemAction)
+                performSystemAction(systemAction)
             }
 
         case .none:

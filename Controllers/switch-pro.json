@@ -1,0 +1,31 @@
+{
+  "id": "switch-pro",
+  "name": "Switch Pro Controller",
+  "family": "nintendoPro",
+  "author": "nindzyago",
+  "tested": false,
+  "notes": "Needs checking: whether A/B and X/Y arrive as printed or by position. If they are swapped, add them to \"rename\".",
+  "match": {
+    "names": [
+      "pro controller"
+    ],
+    "categories": [
+      "Switch Pro Controller"
+    ]
+  },
+  "labels": {
+    "Button A": "A",
+    "Button B": "B",
+    "Button X": "X",
+    "Button Y": "Y",
+    "Left Shoulder": "L",
+    "Right Shoulder": "R",
+    "Left Trigger": "ZL",
+    "Right Trigger": "ZR",
+    "Left Thumbstick Button": "LS",
+    "Right Thumbstick Button": "RS",
+    "Button Menu": "+",
+    "Button Options": "−",
+    "Button Home": "Home"
+  }
+}

@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
 import CoreGraphics
+#endif
 
 /// All possible output actions that can be triggered by a gamepad input.
 public enum ActionConfig: Codable, Equatable {

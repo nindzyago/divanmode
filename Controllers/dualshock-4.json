@@ -1,0 +1,16 @@
+{
+  "id": "dualshock-4",
+  "name": "DualShock 4",
+  "family": "dualShock",
+  "author": "nindzyago",
+  "tested": true,
+  "notes": "PlayStation names are the app's defaults, so no labels are needed.",
+  "match": {
+    "names": [
+      "dualshock 4"
+    ],
+    "categories": [
+      "DualShock 4"
+    ]
+  }
+}

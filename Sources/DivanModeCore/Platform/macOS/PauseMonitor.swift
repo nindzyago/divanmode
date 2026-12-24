@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import CoreGraphics
 import Logging
@@ -5,24 +6,8 @@ import Logging
 /// Watches for situations where macOS handles the controller itself (Launchpad,
 /// the ⌘-Tab switcher, Mission Control) or the frontmost app is excluded, so the
 /// service can stop mapping and not fight the system's own navigation.
-public final class PauseMonitor {
-    public enum Reason: Equatable, CustomStringConvertible {
-        case excludedApp(String)
-        case launchpad
-        case appSwitcher
-        case homeButton
-        case missionControl
-
-        public var description: String {
-            switch self {
-            case .excludedApp(let bundleID): return "app \(bundleID)"
-            case .launchpad: return "Launchpad"
-            case .appSwitcher: return "App Switcher"
-            case .homeButton: return "PS button"
-            case .missionControl: return "Mission Control"
-            }
-        }
-    }
+public final class PauseMonitor: PauseMonitoring {
+    public typealias Reason = PauseReason
 
     public var onChange: ((Reason?) -> Void)?
     public private(set) var reason: Reason?
@@ -171,3 +156,4 @@ public final class PauseMonitor {
         return found
     }
 }
+#endif

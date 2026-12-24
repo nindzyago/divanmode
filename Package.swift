@@ -1,6 +1,8 @@
 // swift-tools-version: 5.9
 import PackageDescription
 
+let mac: BuildSettingCondition = .when(platforms: [.macOS])
+
 let package = Package(
     name: "DivanMode",
     platforms: [
@@ -8,31 +10,23 @@ let package = Package(
     ],
     products: [
         .library(name: "DivanModeCore", targets: ["DivanModeCore"]),
-        .executable(name: "DivanModeApp", targets: ["DivanModeApp"]),
     ],
     dependencies: [
         .package(url: "https://github.com/apple/swift-log.git", from: "1.5.0"),
     ],
     targets: [
+        // Builds on macOS, Linux and Windows; everything system-specific is in Platform/.
         .target(
             name: "DivanModeCore",
             dependencies: [
                 .product(name: "Logging", package: "swift-log"),
             ],
             linkerSettings: [
-                .linkedFramework("GameController"),
-                .linkedFramework("CoreGraphics"),
-                .linkedFramework("ApplicationServices"),
-                .linkedFramework("AppKit"),
-            ]
-        ),
-        .executableTarget(
-            name: "DivanModeApp",
-            dependencies: [
-                "DivanModeCore",
-            ],
-            linkerSettings: [
-                .linkedFramework("SwiftUI"),
+                .linkedFramework("GameController", mac),
+                .linkedFramework("CoreGraphics", mac),
+                .linkedFramework("ApplicationServices", mac),
+                .linkedFramework("AppKit", mac),
+                .linkedFramework("IOKit", mac),
             ]
         ),
         .testTarget(
@@ -41,3 +35,15 @@ let package = Package(
         ),
     ]
 )
+
+// The app itself is SwiftUI and AppKit. A port adds its own app target here.
+#if os(macOS)
+package.products.append(.executable(name: "DivanModeApp", targets: ["DivanModeApp"]))
+package.targets.append(
+    .executableTarget(
+        name: "DivanModeApp",
+        dependencies: ["DivanModeCore"],
+        linkerSettings: [.linkedFramework("SwiftUI")]
+    )
+)
+#endif

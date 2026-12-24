@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import IOKit.hid
 import Logging
@@ -48,3 +49,4 @@ enum FullReportEnabler {
         }
     }
 }
+#endif

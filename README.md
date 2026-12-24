@@ -1,109 +1,136 @@
 # DivanMode
 
-**Couch mode for your Mac.** Plug the Mac into the TV, sit on the *divan* (that's "sofa" in Russian), pick up a gamepad, and drive macOS from there: move the cursor, scroll, click, switch apps, watch videos, or code with Claude Code using your voice.
+**Couch mode for your Mac.** Connect the Mac to a TV, sit on the *divan* ("sofa" in Russian), pick up
+a gamepad and run macOS from there: move the cursor, scroll, click, type on an on-screen keyboard,
+switch desktops, watch videos, or code by voice.
 
-DivanMode is a macOS menu bar app that maps gamepad input to mouse and keyboard. It is a fork of [JoyMapKit](https://github.com/manaporkun/JoyMapKit) by Orkun Manap, extended for the couch setup.
+DivanMode lives in the menu bar and turns a gamepad into a mouse and keyboard.
 
-[Русская версия ниже](#по-русски)
+**Русская версия: [README.ru.md](README.ru.md)**
 
-```
-   ┌──────────── TV ────────────┐
-   │   macOS, YouTube, Claude   │
-   └─────────────▲──────────────┘
-                 │ HDMI
-            ┌────┴────┐   Bluetooth   ┌───────────┐
-            │   Mac   │◀──────────────│  Gamepad  │  ← you, on the divan
-            └─────────┘               └───────────┘
-              DivanMode turns the gamepad into a mouse and keyboard
-```
+![DivanMode settings with a live gamepad](docs/screenshots/overview.png)
 
 ## What it does
 
-- **Mouse and keyboard from a gamepad.** Sticks move the cursor or scroll, buttons click or press keys and shortcuts, and the D-pad sends arrow keys with auto-repeat. Macros, chords, layers and per-app profiles come from JoyMapKit.
-- **Doesn't fight macOS.** Since macOS 13 Launchpad, the ⌘-Tab switcher and Mission Control react to a controller on their own. DivanMode pauses while they are open, so moves aren't doubled. You can add your own apps to the exclusion list too.
-- **On-screen keyboard.** Hold the touchpad pressed (the long press in the `tv.json` profile), or assign "Экранная клавиатура" to any button, and a big PlayStation-style keyboard appears at the bottom of the screen. The D-pad or left stick moves the highlight, ✕ types, □ deletes, △ is space, L1/R1 move the text cursor, L2 is Shift, R2 is Return, L3 switches Russian / English, and ○ or a press on the touchpad hides it. Letters go straight into the focused app, whatever keyboard layout macOS has selected. While it is open the controller drives only the keyboard.
-- **Settings window with a live controller.** A DualShock 4 drawing lights up the buttons you press. Each stick has its own mode, speed, dead zone and response curve.
-- **Works with** DualShock 4, DualSense, Xbox, Switch Pro and MFi controllers through Apple's GameController framework, with no drivers.
+- **Mouse and keyboard from a gamepad.** Sticks move the cursor or scroll; buttons click, press keys
+  and shortcuts, or do something else when held. Macros, chords, layers and per-app profiles too.
+- **Touchpad as a trackpad** on DualShock 4 and DualSense: one finger moves the cursor, two fingers
+  scroll and pinch to zoom.
+- **On-screen keyboard** you type on with the gamepad, in Russian and English, whatever keyboard
+  layout macOS has selected.
+- **Stays out of the way.** macOS handles a gamepad by itself in Launchpad and the ⌘-Tab switcher, so
+  DivanMode pauses there. Add your games to the same list.
+- **Your gamepad in one file.** Button names and quirks live in small JSON files that
+  [anyone can add](docs/ADDING-A-GAMEPAD.md).
 
-## Coding from the couch
+![On-screen keyboard](docs/screenshots/keyboard.png)
 
-Pair DivanMode with [Claude Code](https://claude.com/claude-code) voice mode: hold a button to talk, use the left stick to point and the D-pad to scroll through output, and press ✕ to confirm. `Examples/profiles/claude-code.json` and `Examples/profiles/tv.json` are good starting points.
+The app's interface is in Russian for now.
 
 ## Install
 
-Requires macOS 13 or later.
+You need macOS 13 or later and a gamepad paired over Bluetooth or connected by USB.
 
-**With Xcode / Swift 5.9+:**
+1. Download **[DivanMode.dmg](https://github.com/nindzyago/divanmode/releases/latest/download/DivanMode.dmg)**,
+   open it and drag DivanMode to Applications.
+2. Open DivanMode. The app is not notarized by Apple, so macOS blocks the first launch. Open
+   **System Settings → Privacy & Security**, scroll down and press **Open Anyway** next to DivanMode.
+   (On macOS 13 and 14, right-clicking the app and choosing **Open** also works.)
+3. Allow it to control the Mac: **System Settings → Privacy & Security → Accessibility → DivanMode**.
+   Without this it sees the gamepad but can't move the cursor.
+4. Pick up the gamepad and move the left stick.
+
+After an update macOS may ask for the Accessibility permission again.
+
+## Controls
+
+A new installation starts with the TV profile:
+
+| PlayStation | Xbox | Does |
+|---|---|---|
+| Left stick | Left stick | Moves the cursor |
+| Right stick | Right stick | Scrolls |
+| ✕, touchpad click | A | Left click |
+| ○ | B | Right click |
+| △ | Y | Space (play / pause) |
+| □ | X | Escape |
+| Options | Menu | Return |
+| D-pad | D-pad | Arrow keys, repeating while held |
+| L1 / R1 | LB / RB | Previous / next field (⇧Tab / Tab) |
+| L2 / R2 | LT / RT | Previous / next desktop |
+| Hold the touchpad pressed, or R3 | Press the right stick | On-screen keyboard |
+
+In the on-screen keyboard: D-pad or left stick to move, ✕ types, □ deletes, △ is space, L1 / R1 move
+the text cursor, L2 is Shift, R2 is Return, L3 changes the language, ○ hides it.
+
+Change any of this in **Settings** (the sofa icon in the menu bar, or the Dock icon):
+
+![Button settings](docs/screenshots/buttons.png)
+
+Profiles are JSON files in `~/.config/divanmode/profiles/`. [Examples/profiles](Examples/profiles) has
+more, including ones for [Claude Code](https://claude.com/claude-code) and Ghostty;
+[docs/use-case-scenarios.md](docs/use-case-scenarios.md) shows how people use them. A profile can run
+programs (the `shell` action), so read one before installing it from somewhere else.
+
+## Gamepads
+
+| Gamepad | Status |
+|---|---|
+| DualShock 4 | Tested, used daily |
+| DualSense, DualSense Edge | Should work; not tested yet |
+| Xbox Wireless Controller | Should work; not tested yet |
+| Switch Pro Controller | Should work; not tested yet |
+| Others | Any gamepad macOS itself recognizes; without a file it shows PlayStation button names |
+
+Have one of these, or another? [Adding a gamepad](docs/ADDING-A-GAMEPAD.md) takes one JSON file and a
+pull request, no programming. Telling us that a listed one works helps just as much.
+
+A gamepad macOS doesn't recognize at all can't be added this way: there is no driver in DivanMode.
+
+## Windows and Linux
+
+macOS only today. The mapping code is separate from the system-specific part and is built and
+tested on Linux too, and both systems have placeholders ready to be filled in. If you want to take
+it on, start with [docs/PORTING.md](docs/PORTING.md).
+
+## Good to know
+
+- The keyboard sends characters directly. Some games and remote desktop apps ignore them.
+- In games, turn DivanMode off or add the game in **Settings → Pause**.
+- There is no "stay awake with the lid closed" switch. An early version had one, and it hung an older
+  Mac. If you installed that rule, remove it with `Scripts/allow-lid-mode.sh --uninstall`.
+
+## Build from source
+
+With Xcode 15 or later:
 
 ```bash
 make install-app
 ```
 
-**With only the Command Line Tools** (for example, older Intel Macs where SwiftPM can't find the platform SDK):
+With only the Command Line Tools:
 
 ```bash
 Scripts/build-clt.sh --install
 ```
 
-Then open **System Settings → Privacy & Security → Accessibility** and enable **DivanMode**. Without this permission it sees the controller but can't move the mouse.
+Tests: `swift test`, or `Scripts/test-clt.sh` without Xcode. macOS ties the Accessibility permission
+to the app's signature; to keep it across rebuilds, create a self-signed code signing certificate in
+Keychain Access and pass its name to `build-clt.sh` in `DIVANMODE_SIGN_IDENTITY`.
 
-> **Tip:** macOS ties the Accessibility permission to the app's signature. If you rebuild often, create a self-signed code signing certificate in Keychain Access and run the build with `DIVANMODE_SIGN_IDENTITY="<its name>"`. The permission then survives rebuilds.
-
-## Lid closed
-
-An earlier version had a "don't sleep with the lid closed" switch based on `pmset disablesleep`. It was removed: on an older Mac running macOS through OpenCore Legacy Patcher, keeping the system awake with the lid closed hung WindowServer and the watchdog restarted the Mac. Use an external display in clamshell mode instead. If you installed the rule, remove it with `Scripts/allow-lid-mode.sh --uninstall`.
-
-## Configuration
-
-- Menu bar icon → **Settings…** — sticks, pause rules, excluded apps, live controller view.
-- Profiles are JSON files in `~/.config/divanmode/profiles/`. Copy one from `Examples/profiles/` to start.
-- Global settings, including pause rules, are in `~/.config/divanmode/config.json`.
-
-The `tv.json` profile maps the controller like this:
-
-| DualShock / DualSense | Action |
-|---|---|
-| Left stick | Mouse cursor |
-| Right stick | Scroll |
-| ✕, touchpad click | Left click |
-| ○ | Right click |
-| △ | Space (play/pause) |
-| □ | Escape |
-| Options | Return |
-| D-pad | Arrow keys (repeat while held) |
-| L1 / R1 | Previous / next focus zone (⇧Tab / Tab) |
-| L2 / R2 | Previous / next desktop (⌃← / ⌃→) |
-| Touchpad, held pressed | On-screen keyboard (a short press still clicks, on release) |
-
-Limitation: the keyboard types characters directly, which a few programs (some games, remote desktop clients) ignore; there, use a real keyboard or dictation.
+More in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Credits
 
-- **[JoyMapKit](https://github.com/manaporkun/JoyMapKit)** by **Orkun Manap** ([@manaporkun](https://github.com/manaporkun)) and contributors, MIT License. DivanMode is built on JoyMapKit's mapping engine, analog stick processing, profile system, profile editor and menu bar app. Thank you for making it open source. The original README is kept in [docs/JoyMapKit-README.md](docs/JoyMapKit-README.md).
-- **DualShock 4 drawing**: [Tokyoship](https://commons.wikimedia.org/wiki/File:Dualshock_4_Layout.svg), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), via Wikimedia Commons.
-- **[swift-log](https://github.com/apple/swift-log)** by Apple, Apache License 2.0.
+- **[JoyMapKit](https://github.com/manaporkun/JoyMapKit)** by **Orkun Manap** and contributors (MIT).
+  DivanMode is a fork: the mapping engine, stick processing, profiles and profile editor started
+  there. Thank you! The original README is in [docs/JoyMapKit-README.md](docs/JoyMapKit-README.md).
+- **DualShock 4 drawing** by [Tokyoship](https://commons.wikimedia.org/wiki/File:Dualshock_4_Layout.svg),
+  [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), via Wikimedia Commons.
+- **[swift-log](https://github.com/apple/swift-log)** by Apple (Apache 2.0).
+
+DivanMode is an independent hobby project, not affiliated with Apple, Sony, Microsoft or Nintendo.
 
 ## License
 
-MIT. See [LICENSE](LICENSE). The original JoyMapKit copyright notice is preserved there.
-
----
-
-## По-русски
-
-**DivanMode — диванный режим для Mac.** Подключаете Mac к телевизору, садитесь на диван, берёте геймпад и управляете macOS прямо оттуда: курсор, прокрутка, клики, переключение приложений, YouTube и программирование голосом вместе с Claude Code.
-
-Это приложение в строке меню. Оно превращает геймпад в мышь и клавиатуру. Форк [JoyMapKit](https://github.com/manaporkun/JoyMapKit), автор Orkun Manap.
-
-**Что умеет**
-- Стики работают как мышь или прокрутка, кнопки — как клики и клавиши, крестовина — как стрелки с повтором при удержании. Макросы, аккорды, слои и профили для разных приложений достались от JoyMapKit.
-- Не мешает macOS: с macOS 13 Launchpad, переключатель ⌘-Tab и Mission Control сами понимают геймпад. Пока они открыты, DivanMode на паузе. Свои приложения-исключения можно добавить в настройках.
-- Экранная клавиатура, как на PlayStation: долгое нажатие на тачпад в профиле TV или действие «Экранная клавиатура» на любой кнопке. Крестовина или левый стик двигают подсветку, ✕ печатает, □ стирает, △ — пробел, L1/R1 двигают курсор в тексте, L2 — Shift, R2 — Enter, L3 переключает русский и английский, ○ или нажатие на тачпад скрывают клавиатуру. Буквы сразу попадают в активное приложение при любой раскладке macOS. Пока клавиатура открыта, геймпад управляет только ею.
-- Окно настроек на русском: живая картинка DualShock 4 с подсветкой нажатых кнопок и отдельные режим, скорость, мёртвая зона и кривая отклика для каждого стика.
-- Поддерживает DualShock 4, DualSense, Xbox, Switch Pro и MFi-геймпады, без драйверов.
-
-**Закрытая крышка:** переключатель «Не спать с закрытой крышкой» убран: на старом Mac с OpenCore Legacy Patcher это приводило к зависанию WindowServer и перезагрузке. Если ставили правило, удалите его: `Scripts/allow-lid-mode.sh --uninstall`.
-
-**Установка:** `make install-app` (если есть Xcode) или `Scripts/build-clt.sh --install` (если есть только Command Line Tools). Потом включите **DivanMode** в Системных настройках → Конфиденциальность и безопасность → Универсальный доступ.
-
-**Благодарности:** огромное спасибо **Orkun Manap** и всем участникам [JoyMapKit](https://github.com/manaporkun/JoyMapKit). Движок раскладок, обработка стиков, профили и редактор — их работа. Рисунок DualShock 4 — Tokyoship (CC BY 3.0, Wikimedia Commons).
+[MIT](LICENSE)

@@ -244,6 +244,30 @@ final class AppViewModel: ObservableObject {
         NSWorkspace.shared.open(ConfigManager.defaultConfigDirectory.appendingPathComponent("profiles"))
     }
 
+    /// Write a file describing the connected gamepad and show it in Finder, ready to be
+    /// corrected and sent as a pull request (docs/ADDING-A-GAMEPAD.md).
+    func createControllerFile() {
+        guard let handle = controllerManager?.connectedControllers.first else { return }
+        let directory = ControllerCatalog.userDirectory(configDirectory: ConfigManager.defaultConfigDirectory)
+        let template = ControllerDefinition.template(
+            vendorName: handle.vendorName, category: handle.productCategory,
+            elements: handle.availableElements, family: handle.controllerType
+        )
+        let file = directory.appendingPathComponent("\(template.id).json")
+        do {
+            // Never overwrite a file somebody has already edited
+            if !FileManager.default.fileExists(atPath: file.path) {
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+                try encoder.encode(template).write(to: file, options: .atomic)
+            }
+            NSWorkspace.shared.activateFileViewerSelecting([file])
+        } catch {
+            logger.error("Failed to write the gamepad file: \(error.localizedDescription)")
+        }
+    }
+
     // MARK: - Settings
 
     func loadSettings() {
@@ -402,8 +426,21 @@ final class AppViewModel: ObservableObject {
             if !contents.filter({ $0.hasSuffix(".json") }).isEmpty { return }
         }
 
-        // Create a default profile
+        // The TV profile that ships with the app; the one built in code below only stands in
+        // when the app runs without its bundle (swift run).
         let store = ProfileStore(configDirectory: configDir)
+        if let bundled = Bundle.main.url(forResource: "tv", withExtension: "json") {
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            do {
+                try store.save(decoder.decode(Profile.self, from: Data(contentsOf: bundled)))
+                logger.info("Installed the TV profile")
+                return
+            } catch {
+                logger.error("Bundled TV profile: \(error.localizedDescription)")
+            }
+        }
+
         let defaultProfile = Profile(
             name: "default",
             metadata: ProfileMetadata(author: "DivanMode", description: "Default profile with common desktop navigation mappings"),
@@ -455,17 +492,21 @@ final class AppViewModel: ObservableObject {
     }
 
     private func startControllerMonitoring() {
-        let manager = ControllerManager(enableBackgroundMonitoring: false)
+        let manager = ControllerManager(
+            enableBackgroundMonitoring: false,
+            definitions: ControllerCatalog.load(configDirectory: ConfigManager.defaultConfigDirectory)
+        )
         self.controllerManager = manager
 
         manager.onControllerConnected = { [weak self] handle in
             Task { @MainActor in
                 self?.controllers.append(ControllerInfo(
                     id: handle.id,
-                    name: handle.vendorName,
+                    name: handle.displayName,
                     type: handle.controllerType.rawValue,
                     elementCount: handle.availableElements.count
                 ))
+                ControllerLabels.shared.byElement = handle.definition?.labels ?? [:]
             }
         }
 
@@ -475,6 +516,8 @@ final class AppViewModel: ObservableObject {
                 if let index = self.controllers.firstIndex(where: { $0.id == handle.id }) {
                     self.controllers.remove(at: index)
                 }
+                ControllerLabels.shared.byElement =
+                    self.controllerManager?.connectedControllers.first?.definition?.labels ?? [:]
             }
         }
 

@@ -37,15 +37,7 @@ swiftc -target $TARGET $OUT/DivanModeApp.o $OUT/DivanModeCore.o $OUT/Logging.o \
     -framework AppKit -framework SwiftUI -o $OUT/DivanMode
 
 APP=$OUT/DivanMode.app
-rm -rf $APP
-mkdir -p $APP/Contents/MacOS $APP/Contents/Resources
-cp $ROOT/Distribution/Info.plist $APP/Contents/
-BUILD_STAMP="$(LC_ALL=en_US.UTF-8 date '+%-d %b %H:%M'), $(git -C $ROOT rev-parse --short HEAD 2>/dev/null || echo local)"
-[[ -n $(git -C $ROOT status --porcelain 2>/dev/null) ]] && BUILD_STAMP+="+"
-/usr/libexec/PlistBuddy -c "Add :DivanModeBuild string $BUILD_STAMP" $APP/Contents/Info.plist
-cp $OUT/DivanMode $APP/Contents/MacOS/DivanMode
-cp $ROOT/Distribution/AppIcon.icns $ROOT/Distribution/Resources/* $ROOT/Scripts/allow-lid-mode.sh $APP/Contents/Resources/
-printf 'APPL????' > $APP/Contents/PkgInfo
+$ROOT/Scripts/bundle-app.sh $OUT/DivanMode $APP
 SIGN_IDENTITY=${DIVANMODE_SIGN_IDENTITY:-}
 if [[ -z $SIGN_IDENTITY ]] && security find-identity -p codesigning | grep -q '"JoyMapKit Local Signing"'; then
     SIGN_IDENTITY="JoyMapKit Local Signing"

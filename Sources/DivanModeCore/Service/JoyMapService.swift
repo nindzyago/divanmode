@@ -7,32 +7,36 @@ public final class JoyMapService {
 
     private let configManager: ConfigManager
     private let profileStore: ProfileStore
-    private let controllerManager: ControllerManager
-    private let focusedAppMonitor: FocusedAppMonitor
+    private let controllerManager: ControllerManaging
+    private let focusedAppMonitor: FocusedAppMonitoring
     private let profileResolver: ProfileResolver
     private let mappingEngine: MappingEngine
     private let analogHandler: AnalogHandler
     private let keyboardRouter: KeyboardInputRouter
-    private let pauseMonitor = PauseMonitor()
-    private var napActivity: NSObjectProtocol?
+    private let pauseMonitor: PauseMonitoring
+    private let platform: PlatformBackend
+    private var napActivity: Any?
     private let logger = Logger(label: "com.divanmode.service")
 
     private var config: GlobalConfig
     private var autoSwitchEnabled = true
 
-    public init(configDirectory: URL? = nil) throws {
+    public init(configDirectory: URL? = nil, platform: PlatformBackend = Platform.current) throws {
+        self.platform = platform
         let configDir = configDirectory ?? ConfigManager.defaultConfigDirectory
         self.configManager = ConfigManager(configDirectory: configDir)
         self.profileStore = ProfileStore(configDirectory: configDir)
-        self.controllerManager = ControllerManager()
-        self.focusedAppMonitor = FocusedAppMonitor()
+        self.controllerManager = platform.makeControllerManager(definitions: ControllerCatalog.load(configDirectory: configDir))
+        self.focusedAppMonitor = platform.makeFocusedAppMonitor()
+        self.pauseMonitor = platform.makePauseMonitor()
         self.profileResolver = ProfileResolver()
 
-        let keySimulator = KeySimulator()
-        let mouseSimulator = MouseSimulator()
+        let keySimulator = platform.makeKeyboard()
+        let mouseSimulator = platform.makeMouse()
         let actionDispatcher = ActionDispatcher(
             keySimulator: keySimulator,
-            mouseSimulator: mouseSimulator
+            mouseSimulator: mouseSimulator,
+            performSystemAction: platform.perform
         )
         self.analogHandler = AnalogHandler(
             mouseSimulator: mouseSimulator,
@@ -67,7 +71,7 @@ public final class JoyMapService {
         self.autoSwitchEnabled = autoSwitch
 
         // Check accessibility
-        let hasAccess = PermissionChecker.checkAccessibility(prompt: false)
+        let hasAccess = platform.canSendInput()
         status.accessibilityGranted = hasAccess
         if !hasAccess {
             logger.warning("Accessibility permission not granted. Key simulation will not work until granted.")
@@ -132,10 +136,7 @@ public final class JoyMapService {
         // A menu bar app with no window on screen is a prime App Nap candidate: macOS then
         // stretches its timers and the stick tick that moves the cursor stalls for a while.
         if napActivity == nil {
-            napActivity = ProcessInfo.processInfo.beginActivity(
-                options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical],
-                reason: "Translating controller input into mouse and keyboard events"
-            )
+            napActivity = platform.beginLowLatencyActivity()
         }
 
         status.isRunning = true
@@ -150,7 +151,7 @@ public final class JoyMapService {
         mappingEngine.releaseAllHeldKeys()
         controllerManager.stopMonitoring()
         focusedAppMonitor.stopMonitoring()
-        if let napActivity { ProcessInfo.processInfo.endActivity(napActivity) }
+        if let napActivity { platform.endLowLatencyActivity(napActivity) }
         napActivity = nil
         status.isRunning = false
         logger.info("DivanMode service stopped")
@@ -236,7 +237,7 @@ public final class JoyMapService {
         logger.info("Controller disconnected: \(handle.vendorName)")
     }
 
-    private func onPauseChanged(_ reason: PauseMonitor.Reason?) {
+    private func onPauseChanged(_ reason: PauseReason?) {
         status.pauseReason = reason?.description
         if reason != nil {
             keyboardRouter.closeKeyboard(forgetHeld: true)

@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import ApplicationServices
 
@@ -51,3 +52,4 @@ public struct PermissionChecker {
         }
     }
 }
+#endif

@@ -1,0 +1,18 @@
+{
+  "id": "dualsense",
+  "name": "DualSense",
+  "family": "dualSense",
+  "author": "nindzyago",
+  "tested": false,
+  "match": {
+    "names": [
+      "dualsense"
+    ],
+    "categories": [
+      "DualSense"
+    ]
+  },
+  "labels": {
+    "Button Options": "Create"
+  }
+}
